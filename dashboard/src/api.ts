@@ -204,20 +204,30 @@ export async function fetchModelStatus(): Promise<ModelStatus> {
 }
 
 export type ChatStreamEvent =
-  | { type: "start"; model: string; numCtx?: number }
+  | { type: "start"; model: string; numCtx?: number; stage?: string }
+  | { type: "thinking"; text: string }
   | { type: "token"; text: string }
-  | { type: "done"; promptTokens: number | null; responseTokens: number | null; elapsedSec: number; tokensPerSec: number | null }
+  | {
+      type: "done";
+      promptTokens: number | null;
+      responseTokens: number | null;
+      elapsedSec: number;
+      tokensPerSec: number | null;
+      doneReason?: string | null;
+    }
   | { type: "error"; message: string };
 
 /** POST a request to the local LLM and stream NDJSON progress events. */
 export async function streamChat(
-  body: { prompt: string; fileText?: string; fileName?: string; numCtx?: number },
-  onEvent: (e: ChatStreamEvent) => void
+  body: { prompt: string; fileText?: string; fileName?: string; numCtx?: number; think?: boolean },
+  onEvent: (e: ChatStreamEvent) => void,
+  signal?: AbortSignal
 ): Promise<void> {
   const res = await fetch("/api/chat", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
+    signal,
   });
   if (!res.ok || !res.body) {
     onEvent({ type: "error", message: `HTTP ${res.status}` });

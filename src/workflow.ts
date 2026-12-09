@@ -21,7 +21,17 @@ export async function executePlan(): Promise<Scenario[]> {
   const [users, spec] = await Promise.all([loadUsers(), readSpec()]);
   await assertModelAvailable();
   log(`Planning scenarios from ${path.basename(config.specFile)} with ${config.model}…`);
+  await emitEvent({
+    type: "log",
+    message: `Planner: generating scenarios from ${path.basename(config.specFile)} with ${config.model}…`,
+    at: new Date().toISOString(),
+  });
   const scenarios = await planScenarios(spec, users);
+  await emitEvent({
+    type: "log",
+    message: `Planner: saved ${scenarios.length} scenarios to backlog.json`,
+    at: new Date().toISOString(),
+  });
   log(`\nBacklog saved: artifacts/backlog.json (${scenarios.length} scenarios)`);
   for (const s of scenarios) {
     log(`  ${s.scenarioId}  [${s.persona}]  ${s.title}  (${s.acceptanceCriteria.length} ACs)`);

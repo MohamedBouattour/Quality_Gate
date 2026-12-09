@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
+  Brain,
   CheckCircle2,
+  ChevronDown,
   FileUp,
   Loader2,
   RefreshCw,
   Send,
   Sparkles,
+  Square,
   X,
 } from "lucide-react";
 import {
@@ -40,13 +43,27 @@ export default function RequestPanel({
   const [status, setStatus] = useState<ModelStatus | null>(null);
   const [contextWindow, setContextWindow] = useState(32_768);
   const [busy, setBusy] = useState(false);
+  const [think, setThink] = useState(true);
+  const [stage, setStage] = useState<"idle" | "evaluating" | "thinking" | "answering" | "done" | "error">("idle");
   const [progress, setProgress] = useState(0); // 0–100, streaming response share
   const [elapsed, setElapsed] = useState(0);
+  const [thinkingTokens, setThinkingTokens] = useState(0);
+  const [thinkingText, setThinkingText] = useState("");
+  const [showThinking, setShowThinking] = useState(true);
   const [responseTokens, setResponseTokens] = useState(0);
   const [response, setResponse] = useState("");
+  const [doneReason, setDoneReason] = useState<string | null>(null);
   const [stats, setStats] = useState<{ promptTokens: number | null; responseTokens: number | null; tokensPerSec: number | null } | null>(null);
   const [error, setError] = useState("");
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const thinkingBoxRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (showThinking && thinkingBoxRef.current) {
+      thinkingBoxRef.current.scrollTop = thinkingBoxRef.current.scrollHeight;
+    }
+  }, [thinkingText, showThinking]);
 
   useEffect(() => {
     fetchModelStatus()
@@ -116,24 +133,44 @@ export default function RequestPanel({
     timerRef.current = null;
   }
 
+  function stop() {
+    abortRef.current?.abort();
+  }
+
   async function send() {
     if (!prompt.trim() || busy) return;
+    const ac = new AbortController();
+    abortRef.current = ac;
     setBusy(true);
+    setStage("evaluating");
     setError("");
     setResponse("");
+    setThinkingText("");
+    setThinkingTokens(0);
+    setShowThinking(true);
+    setDoneReason(null);
     setStats(null);
     setResponseTokens(0);
-    setProgress(0);
+    setProgress(5);
     startTimer();
 
     const onEvent = (e: ChatStreamEvent) => {
       if (e.type === "start") {
+        setStage("evaluating");
         setProgress(5);
+      } else if (e.type === "thinking") {
+        setStage("thinking");
+        setThinkingText((prev) => prev + e.text);
+        setThinkingTokens((n) => n + 1);
+        setProgress((p) => Math.min(75, Math.max(10, p + 0.5)));
       } else if (e.type === "token") {
+        setStage("answering");
         setResponse((prev) => prev + e.text);
         setResponseTokens((n) => n + 1);
-        setProgress((p) => Math.min(95, p + 1));
+        setProgress((p) => Math.min(95, Math.max(75, p + 1)));
       } else if (e.type === "done") {
+        setStage("done");
+        setDoneReason(e.doneReason ?? null);
         setStats({
           promptTokens: e.promptTokens,
           responseTokens: e.responseTokens,
@@ -142,6 +179,7 @@ export default function RequestPanel({
         setProgress(100);
         stopTimer();
       } else if (e.type === "error") {
+        setStage("error");
         setError(e.message);
         stopTimer();
       }
@@ -154,13 +192,22 @@ export default function RequestPanel({
           fileText: fileText || undefined,
           fileName: fileName || undefined,
           numCtx: contextWindow,
+          think,
         },
-        onEvent
+        onEvent,
+        ac.signal
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setStage("idle");
+        setProgress(0);
+      } else {
+        setStage("error");
+        setError(err instanceof Error ? err.message : String(err));
+      }
       stopTimer();
     } finally {
+      if (abortRef.current === ac) abortRef.current = null;
       setBusy(false);
       stopTimer();
     }
@@ -302,23 +349,56 @@ export default function RequestPanel({
           )}
         </div>
 
-        {/* Send + progress */}
-        <div className="flex items-center gap-3">
-          <button
-            onClick={send}
-            disabled={busy || !prompt.trim() || !modelReady}
-            className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {busy ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
+        {/* Send + Thinking toggle + progress */}
+        <div className="flex flex-wrap items-center gap-2">
+          {busy ? (
+            <button
+              type="button"
+              onClick={stop}
+              className="flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-500"
+            >
+              <Square className="h-3.5 w-3.5 fill-current" />
+              Stop
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={send}
+              disabled={!prompt.trim() || !modelReady}
+              className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
+            >
               <Send className="h-4 w-4" />
-            )}
-            {busy ? "Running…" : "Send request"}
+              Send request
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setThink((v) => !v)}
+            disabled={busy}
+            title={
+              think
+                ? "Thinking enabled: model reasons step-by-step before answering (slower)"
+                : "Thinking disabled: model answers immediately (faster)"
+            }
+            className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
+              think
+                ? "border-violet-500/50 bg-violet-500/15 text-violet-200 hover:bg-violet-500/25"
+                : "border-slate-700 bg-slate-800/70 text-slate-400 hover:bg-slate-800"
+            }`}
+          >
+            <Brain className="h-3.5 w-3.5" />
+            Thinking: {think ? "On" : "Off"}
           </button>
+
           {busy && (
-            <span className="text-xs text-slate-400">
-              {elapsed}s · {responseTokens} tokens generated
+            <span className="flex items-center gap-1.5 text-xs text-slate-400">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-400" />
+              {stage === "evaluating"
+                ? `Evaluating prompt… · ${elapsed}s`
+                : stage === "thinking"
+                  ? `Thinking… · ${thinkingTokens} chunks · ${elapsed}s`
+                  : `Answering… · ${responseTokens} chunks · ${elapsed}s`}
             </span>
           )}
           {stats && !busy && (
@@ -335,7 +415,13 @@ export default function RequestPanel({
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
               <div
                 className={`h-full rounded-full transition-all duration-200 ${
-                  busy ? "bg-indigo-500" : error ? "bg-red-500" : "bg-emerald-400"
+                  busy
+                    ? stage === "thinking"
+                      ? "bg-violet-500"
+                      : "bg-indigo-500"
+                    : error
+                      ? "bg-red-500"
+                      : "bg-emerald-400"
                 }`}
                 style={{ width: `${Math.max(progress, 3)}%` }}
               />
@@ -345,9 +431,13 @@ export default function RequestPanel({
                 ? "Request failed"
                 : progress >= 100
                   ? "Complete"
-                  : busy
-                    ? "Streaming from local LLM…"
-                    : ""}
+                  : stage === "evaluating"
+                    ? "Loading model & evaluating prompt…"
+                    : stage === "thinking"
+                      ? "Streaming thinking tokens…"
+                      : busy
+                        ? "Streaming answer from local LLM…"
+                        : ""}
             </p>
           </div>
         )}
@@ -356,6 +446,37 @@ export default function RequestPanel({
           <p className="rounded-lg border border-red-900/50 bg-red-950/40 px-3 py-2 text-xs text-red-300">
             {error}
           </p>
+        )}
+
+        {doneReason === "length" && !response && (
+          <div className="rounded-lg border border-amber-500/40 bg-amber-950/30 px-3 py-2 text-xs text-amber-200">
+            The model hit its output length limit while thinking and produced no final answer. Toggle{" "}
+            <span className="font-semibold">Thinking: Off</span> for a direct reply or increase the context window.
+          </div>
+        )}
+
+        {/* Live thinking stream */}
+        {thinkingText && (
+          <div className="overflow-hidden rounded-lg border border-violet-500/30 bg-slate-950/60">
+            <button
+              type="button"
+              onClick={() => setShowThinking((v) => !v)}
+              className="flex w-full items-center justify-between bg-violet-950/20 px-3 py-1.5 text-[11px] font-medium text-violet-300 hover:bg-violet-950/30"
+            >
+              <span className="flex items-center gap-1.5">
+                <Brain className="h-3.5 w-3.5" />
+                Thinking process ({thinkingTokens} chunks)
+              </span>
+              <ChevronDown className={`h-3.5 w-3.5 transition ${showThinking ? "rotate-180" : ""}`} />
+            </button>
+            {showThinking && (
+              <div ref={thinkingBoxRef} className="max-h-40 overflow-y-auto border-t border-violet-500/20 p-3">
+                <p className="whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-slate-400">
+                  {thinkingText}
+                </p>
+              </div>
+            )}
+          </div>
         )}
 
         {/* Streaming response */}

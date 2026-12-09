@@ -173,12 +173,12 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
   app.use("/api/artifacts", express.static(config.artifactsDir));
 
   /**
-   * Chat with the local Ollama model. Accepts { prompt, fileText?, fileName? }
+   * Chat with the local Ollama model. Accepts { prompt, fileText?, fileName?, numCtx?, think? }
    * and streams NDJSON progress events back to the dashboard:
-   *   {type:"start"} {type:"token", text} {type:"done", ...stats} {type:"error"}
+   *   {type:"start"} {type:"thinking", text} {type:"token", text} {type:"done", ...stats} {type:"error"}
    */
   app.post("/api/chat", express.json({ limit: "12mb" }), async (req, res) => {
-    const { prompt, fileText, fileName, numCtx } = req.body ?? {};
+    const { prompt, fileText, fileName, numCtx, think } = req.body ?? {};
     if (typeof prompt !== "string" || !prompt.trim()) {
       res.status(400).json({ error: "prompt is required" });
       return;
@@ -197,26 +197,42 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
       "content-type": "application/x-ndjson",
       "cache-control": "no-cache",
       connection: "keep-alive",
+      "x-accel-buffering": "no",
     });
-    const send = (obj: Record<string, unknown>) => res.write(JSON.stringify(obj) + "\n");
+    res.flushHeaders?.();
+    const send = (obj: Record<string, unknown>) => {
+      if (!res.writableEnded) res.write(JSON.stringify(obj) + "\n");
+    };
+
+    const abort = new AbortController();
+    res.on("close", () => {
+      if (!res.writableEnded) abort.abort();
+    });
+
+    send({ type: "start", model: config.model, numCtx: effectiveNumCtx, stage: "evaluating" });
 
     try {
+      const payload: Record<string, unknown> = {
+        model: config.model,
+        messages: [
+          {
+            role: "system",
+            content: CHAT_SYSTEM_PROMPT,
+          },
+          { role: "user", content: userContent },
+        ],
+        options: { num_ctx: effectiveNumCtx },
+        stream: true,
+      };
+      if (typeof think === "boolean") {
+        payload.think = think;
+      }
+
       const upstream = await fetch(`${config.ollamaBaseUrl}/api/chat`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          model: config.model,
-          messages: [
-            {
-              role: "system",
-              content: CHAT_SYSTEM_PROMPT,
-            },
-            { role: "user", content: userContent },
-          ],
-          options: { num_ctx: effectiveNumCtx },
-          stream: true,
-        }),
-        signal: AbortSignal.timeout(config.llmTimeoutMs * 2),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.any([abort.signal, AbortSignal.timeout(config.llmTimeoutMs * 2)]),
       });
 
       if (!upstream.ok || !upstream.body) {
@@ -226,9 +242,6 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
         return;
       }
 
-      send({ type: "start", model: config.model, numCtx: effectiveNumCtx });
-
-      let full = "";
       const decoder = new TextDecoder();
       let buf = "";
       const started = Date.now();
@@ -244,9 +257,12 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
           } catch {
             continue;
           }
+          const thinkingPiece: string = parsed.message?.thinking ?? "";
+          if (thinkingPiece) {
+            send({ type: "thinking", text: thinkingPiece });
+          }
           const piece: string = parsed.message?.content ?? "";
           if (piece) {
-            full += piece;
             send({ type: "token", text: piece });
           }
           if (parsed.done) {
@@ -260,14 +276,19 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
                 parsed.eval_count && elapsedSec > 0
                   ? Math.round((parsed.eval_count / elapsedSec) * 10) / 10
                   : null,
+              doneReason: parsed.done_reason ?? null,
             });
           }
         }
       }
-      res.end();
+      if (!res.writableEnded) res.end();
     } catch (err) {
+      if (abort.signal.aborted) {
+        if (!res.writableEnded) res.end();
+        return;
+      }
       send({ type: "error", message: err instanceof Error ? err.message : String(err) });
-      res.end();
+      if (!res.writableEnded) res.end();
     }
   });
 
