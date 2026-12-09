@@ -21,8 +21,14 @@ const call = async (name, args = {}) => {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function findRef(snapshot, re) {
+function findRef(snapshot, re, kind) {
   const lines = snapshot.split("\n");
+  if (kind) {
+    for (const line of lines) {
+      const m = line.match(/\[ref=(e\d+)\]/);
+      if (m && line.includes(kind) && re.test(line)) return m[1];
+    }
+  }
   for (const line of lines) {
     const m = line.match(/\[ref=(e\d+)\]/);
     if (m && re.test(line)) return m[1];
@@ -30,43 +36,55 @@ function findRef(snapshot, re) {
   return null;
 }
 
+function pageUrlOf(snapshot) {
+  return snapshot.match(/Page URL:\s*(\S+)/i)?.[1] ?? "";
+}
+
 try {
   await call("browser_navigate", { url: URL });
-  await sleep(1500);
-  let snap = (await call("browser_snapshot")).text;
+  await sleep(2000);
 
-  // If Keycloak or a login route is separate, follow it.
-  if (!/Mot de passe/i.test(snap)) {
-    const linkRef = findRef(snap, /Se connecter|Connexion|login/i);
-    if (linkRef) {
-      await call("browser_click", { element: "login link", ref: linkRef });
-      await sleep(1500);
-      snap = (await call("browser_snapshot")).text;
+  // The app login page forwards to the Keycloak-hosted form; credentials may need
+  // to be entered again there. Loop: fill + submit, then check where we landed.
+  let outcome = "TIMEOUT";
+  let snap = "";
+  let url = "";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    snap = (await call("browser_snapshot")).text;
+    url = pageUrlOf(snap);
+    if (!/auth\/realms|openid-connect/i.test(url) && !/Mot de passe/i.test(snap)) {
+      outcome = "LOGIN_OK"; // already on the app, no login form visible
+      break;
     }
-  }
-
-  const userRef = findRef(snap, /Nom d'utilisateur|courriel|username|Identifiant/i);
-  const passRef = findRef(snap, /Mot de passe/i);
-  if (!userRef || !passRef) {
-    console.log(`RESULT ${user}: NO_LOGIN_FORM`);
-  } else {
+    const userRef = findRef(snap, /Nom d'utilisateur|courriel|username/i, "textbox");
+    const passRef = findRef(snap, /Mot de passe/i, "textbox");
+    if (!userRef || !passRef) { outcome = "NO_LOGIN_FORM"; break; }
     await call("browser_type", { element: "username field", ref: userRef, text: user, submit: false });
     await call("browser_type", { element: "password field", ref: passRef, text: pass, submit: false });
-    const btnRef = findRef(snap, /Se connecter/i);
-    await call("browser_click", { element: "Se connecter", ref: btnRef });
-    await sleep(3500);
-    snap = (await call("browser_snapshot")).text;
-    const urlMatch = snap.match(/Page URL:\s*(\S+)/i);
-    const pageUrl = urlMatch ? urlMatch[1] : "";
-    if (/invalid|incorrect|invalide|échec|erreur|wrong/i.test(snap) && !/Tableau de bord|Déconnexion|Administrateur|DGPA|menu/i.test(snap)) {
-      console.log(`RESULT ${user}: REJECTED (${pageUrl})`);
-    } else if (/Déconnexion|Tableau de bord|bienvenue|Compte/i.test(snap)) {
-      console.log(`RESULT ${user}: LOGIN_OK (${pageUrl})`);
-    } else {
-      const head = snap.split("\n").filter((l) => l.trim()).slice(0, 12).join(" | ").slice(0, 400);
-      console.log(`RESULT ${user}: UNKNOWN (${pageUrl}) :: ${head}`);
+    const btnRef = findRef(snap, /Se connecter|Connexion|Sign in/i, "button");
+    if (!btnRef) { outcome = "NO_SUBMIT_BUTTON"; break; }
+    await call("browser_click", { element: "submit button", ref: btnRef });
+
+    for (let i = 0; i < 4; i++) {
+      await sleep(2000);
+      snap = (await call("browser_snapshot")).text;
+      url = pageUrlOf(snap);
+      const onApp = !/auth\/realms|openid-connect/i.test(url) && /\/trace-lait/i.test(url);
+      if (onApp) {
+        outcome = /Nom d'utilisateur/i.test(snap) && /Mot de passe/i.test(snap) ? "STILL_ON_FORM" : "LOGIN_OK";
+        break;
+      }
+      const formError = /identifiants?\s+invalide|invalid\s+username|invalid\s+password|invalid.*credentials/i.test(snap);
+      if (formError) { outcome = "REJECTED"; break; }
     }
+    if (outcome !== "TIMEOUT") break;
+    // else: we're on another login form (Keycloak) — loop fills it again.
   }
+  if (outcome === "TIMEOUT") {
+    outcome = /Déconnexion|Se déconnecter|Tableau de bord/i.test(snap) ? "LOGIN_OK" : "REJECTED";
+  }
+  const head = snap.split("\n").filter((l) => l.trim()).slice(0, 8).join(" | ").slice(0, 250);
+  console.log(`RESULT ${user}: ${outcome} url=${url.slice(0, 90)} :: ${head}`);
 } catch (e) {
   console.log(`RESULT ${user}: ERROR ${e.message}`);
 } finally {
