@@ -1,0 +1,16 @@
+{
+  "roles": {
+    "standard_buyer": {
+      "email": "buyer@test.local",
+      "password": "TestPassword123!"
+    },
+    "admin": {
+      "email": "admin@test.local",
+      "password": "AdminPassword123!"
+    },
+    "guest": {
+      "email": "",
+      "password": ""
+    }
+  }
+}

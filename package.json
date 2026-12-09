@@ -1,0 +1,42 @@
+{
+  "name": "po-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Autonomous Product Owner / UAT verification agent: Playwright MCP + local Ollama LLM + React Agile board",
+  "bin": {
+    "po-agent": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "dashboard/dist",
+    "config",
+    "specs",
+    "README.md"
+  ],
+  "scripts": {
+    "build:cli": "tsc",
+    "build": "npm run build:cli && npm run dashboard:build",
+    "start": "node dist/index.js",
+    "plan": "tsx src/index.ts plan",
+    "run": "tsx src/index.ts run",
+    "serve": "tsx src/server/index.ts",
+    "dashboard": "npm --prefix dashboard run dev",
+    "dashboard:build": "npm --prefix dashboard run build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
