@@ -94,12 +94,50 @@ export interface LiveFrame {
 
 export type RunnerPhase = "idle" | "planning" | "running";
 
+export type TicketStatus = "TODO" | "IN_PROGRESS" | "DONE";
+export type TicketType = "BUG" | "BLOCKER" | "CLARIFICATION";
+
+export interface Ticket {
+  id: string;
+  runId: string;
+  scenarioId: string;
+  epic: string;
+  title: string;
+  type: TicketType;
+  severity: Severity;
+  status: TicketStatus;
+  persona: string;
+  expected: string;
+  actual: string;
+  stepsToReproduce: string[];
+  consoleOrNetworkErrors?: string[];
+  videoFile?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LlmStreamEvent {
+  type: "llm-stream";
+  phase: "plan" | "run";
+  scenarioId?: string;
+  step?: number;
+  reset?: boolean;
+  done?: boolean;
+  thinkingDelta?: string;
+  contentDelta?: string;
+  promptTokens?: number | null;
+  responseTokens?: number | null;
+  at: string;
+}
+
 export interface RunnerStatus {
   phase: RunnerPhase;
   headed: boolean;
   appBaseUrl: string;
   specFile: string;
   model: string;
+  numCtx: number;
+  think: boolean;
   startedAt: string | null;
   lastError: string | null;
 }
@@ -108,6 +146,7 @@ export type AgentEvent =
   | { type: "scenario-start"; scenarioId: string; title: string; persona: string; at: string }
   | { type: "tool-call"; scenarioId: string; step: number; tool: string; ok: boolean; latencyMs: number; summary: string; at: string }
   | ({ type: "frame" } & LiveFrame)
+  | LlmStreamEvent
   | { type: "scenario-end"; scenarioId: string; status: ScenarioStatus; severity: Severity; at: string }
   | { type: "run-start"; runId: string; model: string; total: number; at: string }
   | { type: "run-end"; runId: string; at: string }

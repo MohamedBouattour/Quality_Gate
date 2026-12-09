@@ -4,7 +4,14 @@ import { config } from "./config.js";
 import { assertModelAvailable } from "./llm/ollama.js";
 import { planScenarios } from "./spec/planner.js";
 import { runScenario } from "./agent/runner.js";
-import { loadBacklog, saveReport, upsertScenario } from "./report.js";
+import {
+  buildTicketsFromReport,
+  loadBacklogMeta,
+  loadTickets,
+  saveReport,
+  saveTickets,
+  upsertScenario,
+} from "./report.js";
 import { emitEvent } from "./events.js";
 import { fmtMs, log, readSpec } from "./util.js";
 import type { RunReport, Scenario, UsersFile } from "./types.js";
@@ -17,16 +24,16 @@ export async function loadUsers(): Promise<UsersFile> {
   return raw as UsersFile;
 }
 
-export async function executePlan(): Promise<Scenario[]> {
+export async function executePlan(opts: { think?: boolean; signal?: AbortSignal } = {}): Promise<Scenario[]> {
   const [users, spec] = await Promise.all([loadUsers(), readSpec()]);
   await assertModelAvailable();
   log(`Planning scenarios from ${path.basename(config.specFile)} with ${config.model}…`);
   await emitEvent({
     type: "log",
-    message: `Planner: generating scenarios from ${path.basename(config.specFile)} with ${config.model}…`,
+    message: `Planner: generating scenarios from ${path.basename(config.specFile)} with ${config.model} (ctx=${config.numCtx})…`,
     at: new Date().toISOString(),
   });
-  const scenarios = await planScenarios(spec, users);
+  const scenarios = await planScenarios(spec, users, opts);
   await emitEvent({
     type: "log",
     message: `Planner: saved ${scenarios.length} scenarios to backlog.json`,
@@ -39,14 +46,35 @@ export async function executePlan(): Promise<Scenario[]> {
   return scenarios;
 }
 
-export async function executeRun(opts: { headed?: boolean; signal?: AbortSignal } = {}): Promise<RunReport> {
+export async function executeRun(
+  opts: { headed?: boolean; think?: boolean; signal?: AbortSignal } = {}
+): Promise<RunReport> {
   const users = await loadUsers();
   await assertModelAvailable();
 
-  let scenarios = await loadBacklog();
-  if (!scenarios.length) {
-    log("No backlog found — running Stage A (planner) first…\n");
-    scenarios = await planScenarios(await readSpec(), users);
+  const currentSpecName = path.basename(config.specFile);
+  const meta = await loadBacklogMeta();
+  let scenarios = meta.scenarios;
+  if (!scenarios.length || (meta.specFile && meta.specFile !== currentSpecName)) {
+    log(
+      !scenarios.length
+        ? "No backlog found — running Stage A (planner) first…\n"
+        : `Spec changed to ${currentSpecName} — re-running Stage A (planner)…\n`
+    );
+    await emitEvent({
+      type: "log",
+      message: `Planner: generating scenarios from ${currentSpecName} with ${config.model} (ctx=${config.numCtx})…`,
+      at: new Date().toISOString(),
+    });
+    scenarios = await planScenarios(await readSpec(), users, {
+      think: opts.think,
+      signal: opts.signal,
+    });
+    await emitEvent({
+      type: "log",
+      message: `Planner: saved ${scenarios.length} scenarios to backlog.json`,
+      at: new Date().toISOString(),
+    });
   }
 
   const startedAt = new Date().toISOString();
@@ -65,15 +93,23 @@ export async function executeRun(opts: { headed?: boolean; signal?: AbortSignal 
     at: startedAt,
   });
 
-  log(`Run ${report.runId}: ${scenarios.length} scenarios, model=${config.model}, maxSteps=${config.maxStepsPerScenario}\n`);
+  log(`Run ${report.runId}: ${scenarios.length} scenarios, model=${config.model}, ctx=${config.numCtx}, maxSteps=${config.maxStepsPerScenario}\n`);
 
   for (let i = 0; i < scenarios.length; i++) {
     if (opts.signal?.aborted) break;
     const s = scenarios[i];
     log(`▶ [${i + 1}/${scenarios.length}] ${s.scenarioId} — ${s.title} (persona: ${s.persona})`);
-    const run = await runScenario(s, users, { headed: opts.headed, signal: opts.signal });
+    const run = await runScenario(s, users, {
+      headed: opts.headed,
+      think: opts.think,
+      signal: opts.signal,
+    });
     upsertScenario(report, run);
     await saveReport(report);
+
+    const updatedTickets = buildTicketsFromReport(report, await loadTickets());
+    await saveTickets(updatedTickets);
+
     log(`  ⇒ ${run.status} (severity: ${run.severity}) in ${fmtMs(run.durationMs)}, ${run.stepsUsed} steps`);
     if (run.defects.length) for (const d of run.defects) log(`     ✗ defect: ${d.title}`);
     log("");
@@ -82,6 +118,15 @@ export async function executeRun(opts: { headed?: boolean; signal?: AbortSignal 
 
   report.finishedAt = new Date().toISOString();
   await saveReport(report);
+
+  const finalTickets = buildTicketsFromReport(report, await loadTickets());
+  await saveTickets(finalTickets);
+
+  await emitEvent({
+    type: "log",
+    message: `Created/updated ${finalTickets.length} tickets on the project board.`,
+    at: new Date().toISOString(),
+  });
   await emitEvent({ type: "run-end", runId: report.runId, at: report.finishedAt });
 
   const passed = report.scenarios.filter((s) => s.status === "PASSED").length;

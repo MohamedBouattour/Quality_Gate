@@ -73,12 +73,50 @@ export interface LiveFrame {
 
 export type RunnerPhase = "idle" | "planning" | "running";
 
+export type TicketStatus = "TODO" | "IN_PROGRESS" | "DONE";
+export type TicketType = "BUG" | "BLOCKER" | "CLARIFICATION";
+
+export interface Ticket {
+  id: string;
+  runId: string;
+  scenarioId: string;
+  epic: string;
+  title: string;
+  type: TicketType;
+  severity: Severity;
+  status: TicketStatus;
+  persona: string;
+  expected: string;
+  actual: string;
+  stepsToReproduce: string[];
+  consoleOrNetworkErrors?: string[];
+  videoFile?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LlmStreamEvent {
+  type: "llm-stream";
+  phase: "plan" | "run";
+  scenarioId?: string;
+  step?: number;
+  reset?: boolean;
+  done?: boolean;
+  thinkingDelta?: string;
+  contentDelta?: string;
+  promptTokens?: number | null;
+  responseTokens?: number | null;
+  at: string;
+}
+
 export interface RunnerStatus {
   phase: RunnerPhase;
   headed: boolean;
   appBaseUrl: string;
   specFile: string;
   model: string;
+  numCtx?: number;
+  think?: boolean;
   startedAt: string | null;
   lastError: string | null;
 }
@@ -160,6 +198,7 @@ export async function selectSpec(
 
 export async function triggerPlan(body?: {
   specFile?: string;
+  think?: boolean;
 }): Promise<{ started?: boolean; error?: string }> {
   const res = await fetch("/api/plan", {
     method: "POST",
@@ -173,12 +212,35 @@ export async function triggerRun(body: {
   headed?: boolean;
   appBaseUrl?: string;
   specFile?: string;
+  think?: boolean;
 }): Promise<{ started?: boolean; error?: string }> {
   const res = await fetch("/api/run", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   });
+  return res.json();
+}
+
+export async function fetchTickets(): Promise<Ticket[]> {
+  const res = await fetch("/api/tickets");
+  const data = await res.json();
+  return Array.isArray(data?.tickets) ? data.tickets : [];
+}
+
+export async function updateTicketStatus(
+  id: string,
+  status: TicketStatus
+): Promise<Ticket> {
+  const res = await fetch(`/api/tickets/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ status }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error ?? `HTTP ${res.status}`);
+  }
   return res.json();
 }
 
@@ -311,6 +373,8 @@ export function subscribeEvents(
     onBacklog?: (scenarios: BacklogScenario[]) => void;
     onStatus?: (s: RunnerStatus) => void;
     onFrame?: (f: LiveFrame) => void;
+    onTickets?: (tickets: Ticket[]) => void;
+    onLlm?: (ev: LlmStreamEvent) => void;
   }
 ): () => void {
   const es = new EventSource("/api/events");
@@ -322,6 +386,11 @@ export function subscribeEvents(
   });
   es.addEventListener("status", (e) => opts?.onStatus?.(JSON.parse((e as MessageEvent).data)));
   es.addEventListener("frame", (e) => opts?.onFrame?.(JSON.parse((e as MessageEvent).data)));
+  es.addEventListener("tickets", (e) => {
+    const data = JSON.parse((e as MessageEvent).data);
+    opts?.onTickets?.(Array.isArray(data?.tickets) ? data.tickets : []);
+  });
+  es.addEventListener("llm", (e) => opts?.onLlm?.(JSON.parse((e as MessageEvent).data)));
   return () => es.close();
 }
 

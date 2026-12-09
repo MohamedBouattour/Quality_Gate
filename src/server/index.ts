@@ -5,11 +5,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
 import { config, liveDir, packageRoot, specsDir } from "../config.js";
-import { openBrowser } from "../openBrowser.js";
-import { loadReport } from "../report.js";
+import { openDashboardTab } from "../openBrowser.js";
+import { loadReport, loadTickets, saveTickets } from "../report.js";
 import { estimateTokens } from "../util.js";
 import { executePlan, executeRun } from "../workflow.js";
-import type { LiveFrame, RunReport, RunnerStatus } from "../types.js";
+import type { LiveFrame, RunReport, RunnerStatus, TicketStatus } from "../types.js";
 
 const SPEC_EXT_RE = /\.(md|markdown|txt|json)$/i;
 
@@ -135,6 +135,7 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
   const clients = new Set<SseClient>();
   let lastReportStr = "";
   let lastBacklogStr = "";
+  let lastTicketsStr = "";
   let eventsOffset = 0;
 
   const status: RunnerStatus = {
@@ -143,6 +144,8 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
     appBaseUrl: config.appBaseUrl,
     specFile: config.specFile,
     model: config.model,
+    numCtx: config.numCtx,
+    think: true,
     startedAt: null,
     lastError: null,
   };
@@ -372,22 +375,30 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
       config.specFile = filePath;
       status.specFile = filePath;
     }
+    if (typeof body.think === "boolean") {
+      status.think = body.think;
+    }
+
+    activeAbort = new AbortController();
     status.phase = "planning";
     status.startedAt = new Date().toISOString();
     status.lastError = null;
     broadcast("status", status);
     res.status(202).json({ started: true });
 
-    executePlan()
+    executePlan({ think: status.think, signal: activeAbort.signal })
       .then((scenarios) => {
         const payload = { scenarios };
         lastBacklogStr = JSON.stringify(payload);
         broadcast("backlog", payload);
       })
       .catch((err) => {
-        status.lastError = err instanceof Error ? err.message : String(err);
+        if (!(err instanceof DOMException && err.name === "AbortError")) {
+          status.lastError = err instanceof Error ? err.message : String(err);
+        }
       })
       .finally(() => {
+        activeAbort = null;
         status.phase = "idle";
         status.startedAt = null;
         broadcast("status", status);
@@ -417,6 +428,9 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
     if (typeof body.headed === "boolean") {
       status.headed = body.headed;
     }
+    if (typeof body.think === "boolean") {
+      status.think = body.think;
+    }
 
     activeAbort = new AbortController();
     status.phase = "running";
@@ -425,9 +439,11 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
     broadcast("status", status);
     res.status(202).json({ started: true });
 
-    executeRun({ headed: status.headed, signal: activeAbort.signal })
+    executeRun({ headed: status.headed, think: status.think, signal: activeAbort.signal })
       .catch((err) => {
-        status.lastError = err instanceof Error ? err.message : String(err);
+        if (!(err instanceof DOMException && err.name === "AbortError")) {
+          status.lastError = err instanceof Error ? err.message : String(err);
+        }
       })
       .finally(() => {
         activeAbort = null;
@@ -444,6 +460,36 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
     } else {
       res.json({ stopping: false });
     }
+  });
+
+  app.get("/api/tickets", async (_req, res) => {
+    const tickets = await loadTickets();
+    res.json({ tickets });
+  });
+
+  app.patch("/api/tickets/:id", express.json(), async (req, res) => {
+    const nextStatus = req.body?.status as TicketStatus | undefined;
+    if (!nextStatus || !["TODO", "IN_PROGRESS", "DONE"].includes(nextStatus)) {
+      res.status(400).json({ error: "status must be TODO, IN_PROGRESS, or DONE." });
+      return;
+    }
+    const tickets = await loadTickets();
+    const idx = tickets.findIndex((t) => t.id === req.params.id);
+    if (idx < 0) {
+      res.status(404).json({ error: `Ticket ${req.params.id} not found.` });
+      return;
+    }
+    const updated = {
+      ...tickets[idx],
+      status: nextStatus,
+      updatedAt: new Date().toISOString(),
+    };
+    tickets[idx] = updated;
+    await saveTickets(tickets);
+    const payload = { tickets };
+    lastTicketsStr = JSON.stringify(payload);
+    broadcast("tickets", payload);
+    res.json(updated);
   });
 
   app.get("/api/report", async (_req, res) => {
@@ -572,6 +618,11 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
         res.write(`event: frame\ndata: ${JSON.stringify(frame)}\n\n`);
       }
     });
+    loadTickets().then((tickets) => {
+      const str = JSON.stringify({ tickets });
+      lastTicketsStr = str;
+      res.write(`event: tickets\ndata: ${str}\n\n`);
+    });
     fs.stat(eventsFile()).then((s) => (eventsOffset = s.size)).catch(() => {});
 
     req.on("close", () => clients.delete(client));
@@ -601,7 +652,7 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
     });
   }
 
-  // Tail artifacts/events.jsonl + watch run-report.json & backlog.json → SSE
+  // Tail artifacts/events.jsonl + watch run-report.json, backlog.json & tickets.json → SSE
   const tail = setInterval(async () => {
     try {
       const stat = await fs.stat(eventsFile()).catch(() => null);
@@ -613,14 +664,18 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
         eventsOffset = stat.size;
         for (const line of buf.toString("utf8").split("\n")) {
           if (!line.trim()) continue;
-          broadcast("log", line);
           try {
             const parsed = JSON.parse(line);
+            if (parsed?.type === "llm-stream") {
+              broadcast("llm", line);
+              continue;
+            }
+            broadcast("log", line);
             if (parsed?.type === "frame") {
               broadcast("frame", line);
             }
           } catch {
-            /* ignore non-JSON log line */
+            broadcast("log", line);
           }
         }
       }
@@ -646,10 +701,19 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
           /* ignore */
         }
       }
+
+      const tickets = await loadTickets().catch(() => null);
+      if (tickets) {
+        const str = JSON.stringify({ tickets });
+        if (str !== lastTicketsStr) {
+          lastTicketsStr = str;
+          broadcast("tickets", str);
+        }
+      }
     } catch {
       /* keep polling */
     }
-  }, 1_000);
+  }, 250);
 
   const server = http.createServer(app);
   const actualPort = await listenWithFallback(
@@ -669,7 +733,7 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
   console.log(`Press Ctrl+C to stop.`);
 
   if (opts.open) {
-    openBrowser(url);
+    await openDashboardTab(url);
   }
 
   const close = () => {

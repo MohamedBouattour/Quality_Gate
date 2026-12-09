@@ -254,6 +254,7 @@ function tryParseVerdict(content: string, scenario: Scenario, personaKey: string
 export interface RunScenarioOptions {
   keepVideoOnPass?: boolean;
   headed?: boolean;
+  think?: boolean;
   signal?: AbortSignal;
 }
 
@@ -297,7 +298,13 @@ export async function runScenario(
       }
 
       stepsUsed = step;
-      const { content, toolCalls } = await chat(messages, openaiTools);
+      const { content, toolCalls } = await chat(messages, openaiTools, {
+        phase: "run",
+        scenarioId: scenario.scenarioId,
+        step,
+        think: opts.think,
+        signal: opts.signal,
+      });
 
       if (toolCalls.length === 0) {
         const parsed = tryParseVerdict(content, scenario, personaKey);

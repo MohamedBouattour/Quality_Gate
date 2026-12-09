@@ -1,4 +1,4 @@
-import fs from "node:fs/promises";
+import path from "node:path";
 import { config } from "../config.js";
 import { chat } from "../llm/ollama.js";
 import { extractJson } from "../llm/extractJson.js";
@@ -29,10 +29,14 @@ Respond ONLY with a valid JSON object, no markdown fences:
   ]
 }`;
 
-export async function planScenarios(specText: string, users: UsersFile): Promise<Scenario[]> {
+export async function planScenarios(
+  specText: string,
+  users: UsersFile,
+  opts?: { think?: boolean; signal?: AbortSignal }
+): Promise<Scenario[]> {
   const personaKeys = Object.keys(users.roles);
   const userMessage = `PRODUCT SPECIFICATION:
-${specText.slice(0, 40_000)}
+${specText.slice(0, 300_000)}
 
 AVAILABLE PERSONAS (role keys only): ${personaKeys.join(", ")}
 
@@ -43,7 +47,8 @@ Produce the test scenario backlog JSON now.`;
       { role: "system", content: PLANNER_SYSTEM },
       { role: "user", content: userMessage },
     ],
-    []
+    [],
+    { phase: "plan", think: opts?.think, signal: opts?.signal }
   );
 
   const raw = extractJson(content);
@@ -74,6 +79,6 @@ Produce the test scenario backlog JSON now.`;
     });
   }
 
-  await saveBacklog(scenarios);
+  await saveBacklog(scenarios, path.basename(config.specFile));
   return scenarios;
 }

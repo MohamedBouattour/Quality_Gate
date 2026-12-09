@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera, ChevronDown, Copy, FileDown, Image, ListChecks, X } from "lucide-react";
 import { artifactUrl, type ScenarioRun } from "../api";
+import { Badge, Button, IconButton } from "../ds";
 
 const SPEEDS = [0.5, 1, 1.5, 2];
 
@@ -24,12 +25,9 @@ export default function ScenarioDrawer({
             <h2 className="text-lg font-semibold">{scenario.title}</h2>
             <p className="mt-1 text-sm text-slate-400">{scenario.summary}</p>
           </div>
-          <button
-            onClick={onClose}
-            className="rounded-lg border border-slate-700 p-1.5 text-slate-400 hover:bg-slate-800"
-          >
+          <IconButton label="Close scenario details" onClick={onClose} className="size-8">
             <X className="h-4 w-4" />
-          </button>
+          </IconButton>
         </div>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -137,13 +135,9 @@ function AcTable({ scenario }: { scenario: ScenarioRun }) {
         {scenario.acceptanceCriteriaResults.map((ac) => (
           <div key={ac.acId} className="p-3 text-xs">
             <div className="mb-2 flex items-center gap-2">
-              <span
-                className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                  ac.passed ? "bg-emerald-500/15 text-emerald-300" : "bg-red-500/15 text-red-300"
-                }`}
-              >
+              <Badge tone={ac.passed ? "emerald" : "red"} className="text-[10px] font-semibold">
                 {ac.acId} {ac.passed ? "PASS" : "FAIL"}
-              </span>
+              </Badge>
               <span className="text-slate-300">{ac.requirement}</span>
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -209,13 +203,16 @@ function DefectList({ scenario }: { scenario: ScenarioRun }) {
           <div key={d.title} className="p-3 text-xs">
             <div className="flex items-center justify-between gap-2">
               <p className="font-semibold text-red-200">{d.title}</p>
-              <button
+              <Button
+                type="button"
+                variant="outline"
                 onClick={() => copy(d)}
-                className="flex shrink-0 items-center gap-1 rounded border border-slate-700 px-2 py-1 text-[10px] text-slate-300 hover:bg-slate-800"
+                size="sm"
+                className="shrink-0 px-2 py-1 text-[10px]"
               >
                 {copied === d.title ? <FileDown className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
                 {copied === d.title ? "Copied!" : "Copy Markdown"}
-              </button>
+              </Button>
             </div>
             <div className="mt-2 grid grid-cols-2 gap-3">
               <div>

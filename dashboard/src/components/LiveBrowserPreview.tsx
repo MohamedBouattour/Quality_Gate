@@ -1,17 +1,20 @@
 import { useState } from "react";
 import { ChevronDown, ChevronUp, Globe, Maximize2, Monitor, X } from "lucide-react";
 import type { LiveFrame, RunnerPhase } from "../api";
+import { Badge, IconButton, StatusDot, cx } from "../ds";
 
 export default function LiveBrowserPreview({
   frame,
   phase,
   headed,
   appBaseUrl,
+  dragHandle,
 }: {
   frame: LiveFrame | null;
   phase: RunnerPhase;
   headed: boolean;
   appBaseUrl: string;
+  dragHandle?: React.ReactNode;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -22,9 +25,10 @@ export default function LiveBrowserPreview({
 
   const viewport = (fullScreen: boolean) => (
     <div
-      className={`relative flex w-full items-center justify-center overflow-hidden bg-slate-950 ${
+      className={cx(
+        "relative flex w-full items-center justify-center overflow-hidden bg-slate-950",
         fullScreen ? "h-[78vh]" : "aspect-video max-h-[420px]"
-      }`}
+      )}
     >
       {imgSrc ? (
         <img
@@ -36,13 +40,12 @@ export default function LiveBrowserPreview({
         <div className="flex flex-col items-center gap-2 px-6 text-center">
           <Monitor className="h-8 w-8 text-slate-700" />
           <p className="text-sm font-medium text-slate-400">
-            {isLive
-              ? "Waiting for first browser frame…"
-              : "No active browser preview"}
+            {isLive ? "Waiting for first browser frame…" : "No active browser preview"}
           </p>
           <p className="max-w-md text-xs text-slate-600">
             Click <span className="text-slate-400">Run UAT</span> above (or run{" "}
-            <code className="text-slate-400">po-agent run</code>) to watch the automated browser test live here.
+            <code className="text-slate-400">po-agent run</code>) to watch the automated browser
+            test live here.
           </p>
         </div>
       )}
@@ -51,27 +54,23 @@ export default function LiveBrowserPreview({
 
   return (
     <>
-      <section className="mb-6 overflow-hidden rounded-xl border border-slate-800 bg-slate-900/40">
+      <section className="mb-6 overflow-hidden rounded-xl border border-slate-800 bg-slate-900/40 shadow-lg shadow-slate-950/20">
         {/* Browser window chrome */}
         <div className="flex flex-wrap items-center gap-3 border-b border-slate-800 bg-slate-900/80 px-3 py-2">
           <div className="flex items-center gap-1.5">
+            {dragHandle}
             <span className="h-2.5 w-2.5 rounded-full bg-red-500/70" />
             <span className="h-2.5 w-2.5 rounded-full bg-amber-500/70" />
             <span className="h-2.5 w-2.5 rounded-full bg-emerald-500/70" />
           </div>
 
           <span
-            className={`flex items-center gap-1.5 rounded px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-              isLive
-                ? "bg-emerald-500/15 text-emerald-300"
-                : "bg-slate-800 text-slate-400"
-            }`}
+            className={cx(
+              "flex items-center gap-1.5 rounded px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider",
+              isLive ? "bg-emerald-500/15 text-emerald-300" : "bg-slate-800 text-slate-400"
+            )}
           >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                isLive ? "animate-pulse bg-emerald-400" : "bg-slate-500"
-              }`}
-            />
+            <StatusDot active={isLive} />
             {isLive ? "LIVE" : "IDLE"}
           </span>
 
@@ -82,28 +81,23 @@ export default function LiveBrowserPreview({
           </div>
 
           {frame && (
-            <span className="hidden rounded border border-slate-700 bg-slate-800/70 px-2 py-0.5 font-mono text-[11px] text-sky-300 sm:inline">
+            <Badge tone="sky" className="hidden font-mono text-[11px] sm:inline-flex">
               #{frame.step} · {frame.tool}
-            </span>
+            </Badge>
           )}
 
           <div className="flex items-center gap-1">
             {imgSrc && (
-              <button
-                onClick={() => setExpanded(true)}
-                title="Expand preview"
-                className="rounded border border-slate-700 p-1 text-slate-400 transition hover:bg-slate-800 hover:text-slate-200"
-              >
+              <IconButton label="Expand preview" onClick={() => setExpanded(true)}>
                 <Maximize2 className="h-3.5 w-3.5" />
-              </button>
+              </IconButton>
             )}
-            <button
+            <IconButton
+              label={collapsed ? "Show preview" : "Collapse preview"}
               onClick={() => setCollapsed((v) => !v)}
-              title={collapsed ? "Show preview" : "Collapse preview"}
-              className="rounded border border-slate-700 p-1 text-slate-400 transition hover:bg-slate-800 hover:text-slate-200"
             >
               {collapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
-            </button>
+            </IconButton>
           </div>
         </div>
 
@@ -111,27 +105,19 @@ export default function LiveBrowserPreview({
           <>
             {viewport(false)}
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-slate-900/60 px-3 py-1.5 text-[11px] text-slate-400">
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2">
                 {frame ? (
                   <>
-                    <span className="font-mono text-indigo-300">{frame.scenarioId}</span>
+                    <span className="shrink-0 font-mono text-indigo-300">{frame.scenarioId}</span>
                     {frame.title && <span className="truncate text-slate-300">{frame.title}</span>}
-                    {frame.persona && (
-                      <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400">
-                        {frame.persona}
-                      </span>
-                    )}
+                    {frame.persona && <Badge tone="plain">{frame.persona}</Badge>}
                   </>
                 ) : (
                   <span>Testing browser screen preview</span>
                 )}
               </div>
               <div className="flex items-center gap-3 text-slate-500">
-                {headed && (
-                  <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-300">
-                    Headed desktop window active
-                  </span>
-                )}
+                {headed && <Badge tone="amber">Headed desktop window active</Badge>}
                 {frame && <span>Updated {new Date(frame.at).toLocaleTimeString()}</span>}
               </div>
             </div>
@@ -148,16 +134,13 @@ export default function LiveBrowserPreview({
             className="w-full max-w-6xl overflow-hidden rounded-xl border border-slate-700 bg-slate-950"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900 px-4 py-2 text-xs text-slate-300">
-              <span className="font-mono">
+            <div className="flex items-center justify-between gap-3 border-b border-slate-800 bg-slate-900 px-4 py-2 text-xs text-slate-300">
+              <span className="truncate font-mono">
                 {frame?.scenarioId} · #{frame?.step} {frame?.tool} · {displayUrl}
               </span>
-              <button
-                onClick={() => setExpanded(false)}
-                className="rounded border border-slate-700 p-1 text-slate-400 hover:bg-slate-800"
-              >
+              <IconButton label="Close expanded preview" onClick={() => setExpanded(false)}>
                 <X className="h-4 w-4" />
-              </button>
+              </IconButton>
             </div>
             {viewport(true)}
           </div>

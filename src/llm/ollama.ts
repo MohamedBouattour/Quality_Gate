@@ -1,4 +1,5 @@
 import { config } from "../config.js";
+import { emitEvent } from "../events.js";
 
 export interface ToolCall {
   id: string;
@@ -23,6 +24,14 @@ export interface ChatResponse {
   toolCalls: ToolCall[];
 }
 
+export interface ChatOptions {
+  signal?: AbortSignal;
+  think?: boolean;
+  phase?: "plan" | "run";
+  scenarioId?: string;
+  step?: number;
+}
+
 function safeParse(raw: string): Record<string, unknown> {
   try {
     const parsed = JSON.parse(raw);
@@ -32,40 +41,168 @@ function safeParse(raw: string): Record<string, unknown> {
   }
 }
 
+function toOllamaMessages(messages: ChatMessage[]): Array<Record<string, unknown>> {
+  return messages.map((m) => {
+    if (m.role === "assistant" && m.tool_calls?.length) {
+      return {
+        role: "assistant",
+        content: m.content,
+        tool_calls: m.tool_calls.map((tc) => ({
+          id: tc.id,
+          type: "function",
+          function: {
+            name: tc.function.name,
+            arguments:
+              typeof tc.function.arguments === "string"
+                ? safeParse(tc.function.arguments)
+                : tc.function.arguments ?? {},
+          },
+        })),
+      };
+    }
+    if (m.role === "tool") {
+      return {
+        role: "tool",
+        content: m.content,
+        ...(m.name ? { tool_name: m.name } : {}),
+      };
+    }
+    return { role: m.role, content: m.content };
+  });
+}
+
 /**
- * Chat completion against Ollama's OpenAI-compatible endpoint (/v1).
- * Non-streaming; supports OpenAI-style tool calling.
+ * Chat completion against Ollama's native /api/chat endpoint with explicit num_ctx,
+ * streaming thinking/content tokens to events.jsonl, and tool-calling support.
  */
-export async function chat(messages: ChatMessage[], tools?: unknown[]): Promise<ChatResponse> {
+export async function chat(
+  messages: ChatMessage[],
+  tools?: unknown[],
+  opts: ChatOptions = {}
+): Promise<ChatResponse> {
+  const phase = opts.phase ?? "run";
   const body: Record<string, unknown> = {
     model: config.model,
-    messages,
-    stream: false,
-    temperature: 0.2,
+    messages: toOllamaMessages(messages),
+    stream: true,
+    options: {
+      num_ctx: config.numCtx,
+      temperature: 0.2,
+    },
   };
   if (tools?.length) body.tools = tools;
+  if (typeof opts.think === "boolean") body.think = opts.think;
 
-  const res = await fetch(`${config.ollamaBaseUrl}/v1/chat/completions`, {
+  await emitEvent({
+    type: "llm-stream",
+    phase,
+    scenarioId: opts.scenarioId,
+    step: opts.step,
+    reset: true,
+    at: new Date().toISOString(),
+  });
+
+  const timeoutSignal = AbortSignal.timeout(config.llmTimeoutMs);
+  const signal = opts.signal ? AbortSignal.any([opts.signal, timeoutSignal]) : timeoutSignal;
+
+  const res = await fetch(`${config.ollamaBaseUrl}/api/chat`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(config.llmTimeoutMs),
+    signal,
   });
 
   if (!res.ok) {
     throw new Error(`Ollama HTTP ${res.status}: ${(await res.text()).slice(0, 500)}`);
   }
+  if (!res.body) {
+    throw new Error("Ollama returned an empty response body.");
+  }
 
-  const data = (await res.json()) as any;
-  const msg = data.choices?.[0]?.message ?? {};
+  let content = "";
+  const toolCalls: ToolCall[] = [];
+  let pendingThinking = "";
+  let pendingContent = "";
+  let lastFlushAt = Date.now();
+  let promptTokens: number | null = null;
+  let responseTokens: number | null = null;
+  let doneSeen = false;
 
-  const toolCalls: ToolCall[] = (msg.tool_calls ?? []).map((tc: any, i: number) => {
-    const fn = tc.function ?? {};
-    const args = typeof fn.arguments === "string" ? safeParse(fn.arguments) : (fn.arguments ?? {});
-    return { id: tc.id ?? `call_${i}`, name: fn.name, arguments: args };
-  });
+  const flush = async (isDone = false) => {
+    if (!pendingThinking && !pendingContent && !isDone) return;
+    const thinkingDelta = pendingThinking || undefined;
+    const contentDelta = pendingContent || undefined;
+    pendingThinking = "";
+    pendingContent = "";
+    lastFlushAt = Date.now();
+    await emitEvent({
+      type: "llm-stream",
+      phase,
+      scenarioId: opts.scenarioId,
+      step: opts.step,
+      ...(thinkingDelta ? { thinkingDelta } : {}),
+      ...(contentDelta ? { contentDelta } : {}),
+      ...(isDone ? { done: true, promptTokens, responseTokens } : {}),
+      at: new Date().toISOString(),
+    });
+  };
 
-  const content = typeof msg.content === "string" ? msg.content : "";
+  const decoder = new TextDecoder();
+  let buf = "";
+  for await (const chunk of res.body) {
+    buf += decoder.decode(chunk as Uint8Array, { stream: true });
+    const lines = buf.split("\n");
+    buf = lines.pop() ?? "";
+
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      let parsed: any;
+      try {
+        parsed = JSON.parse(line);
+      } catch {
+        continue;
+      }
+
+      if (typeof parsed.error === "string" && parsed.error) {
+        throw new Error(`Ollama error: ${parsed.error}`);
+      }
+
+      const msg = parsed.message ?? {};
+      if (typeof msg.thinking === "string" && msg.thinking) {
+        pendingThinking += msg.thinking;
+      }
+      if (typeof msg.content === "string" && msg.content) {
+        content += msg.content;
+        pendingContent += msg.content;
+      }
+      if (Array.isArray(msg.tool_calls)) {
+        for (const tc of msg.tool_calls) {
+          const fn = tc?.function ?? {};
+          const args =
+            typeof fn.arguments === "string" ? safeParse(fn.arguments) : (fn.arguments ?? {});
+          toolCalls.push({
+            id: tc?.id ?? `call_${toolCalls.length}`,
+            name: String(fn.name ?? ""),
+            arguments: args,
+          });
+        }
+      }
+
+      if (parsed.done) {
+        doneSeen = true;
+        promptTokens = typeof parsed.prompt_eval_count === "number" ? parsed.prompt_eval_count : null;
+        responseTokens = typeof parsed.eval_count === "number" ? parsed.eval_count : null;
+        await flush(true);
+      } else if (Date.now() - lastFlushAt >= 200) {
+        await flush(false);
+      }
+    }
+  }
+
+  if (!doneSeen) {
+    await flush(true);
+  }
+
   return { content, toolCalls };
 }
 

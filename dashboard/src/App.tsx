@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
-  AlertOctagon,
   CheckCircle2,
   Clock,
   Cpu,
+  ListTodo,
+  PlayCircle,
   ShieldAlert,
 } from "lucide-react";
 import Board from "./components/Board";
@@ -13,6 +14,7 @@ import LiveFeed from "./components/LiveFeed";
 import RequestPanel from "./components/RequestPanel";
 import LiveBrowserPreview from "./components/LiveBrowserPreview";
 import RunControls from "./components/RunControls";
+import { Badge, Stat, StatusDot, cx, DragHandle, DROP_TARGET_RING, useDragReorder, usePersistedState } from "./ds";
 import {
   fetchBacklog,
   fetchLatestFrame,
@@ -30,6 +32,21 @@ import {
   type SpecFileInfo,
 } from "./api";
 
+/** Panel registry: stable ids + grid span (xl grid is 3 columns wide). */
+const DEFAULT_LAYOUT = ["preview", "board", "request", "feed"] as const;
+const PANEL_SPAN: Record<string, string> = {
+  preview: "xl:col-span-2",
+  board: "xl:col-span-2",
+  request: "",
+  feed: "",
+};
+const PANEL_LABEL: Record<string, string> = {
+  preview: "Live browser preview",
+  board: "QA board",
+  request: "Send request",
+  feed: "Live activity",
+};
+
 export default function App() {
   const [report, setReport] = useState<RunReport | null>(null);
   const [backlog, setBacklog] = useState<BacklogScenario[]>([]);
@@ -39,6 +56,13 @@ export default function App() {
   const [specs, setSpecs] = useState<SpecFileInfo[]>([]);
   const [selectedSpec, setSelectedSpec] = useState("");
   const [selected, setSelected] = useState<ScenarioRun | null>(null);
+
+  // Draggable dashboard layout, persisted across reloads.
+  const [layout, setLayout] = usePersistedState<string[]>("po.layout.v1", [...DEFAULT_LAYOUT]);
+  const layoutDnd = useDragReorder(
+    layout.filter((id) => id in PANEL_SPAN), // guard against stale persisted ids
+    (next) => setLayout(next)
+  );
 
   const refreshSpecs = useCallback(() => {
     fetchSpecs()
@@ -98,28 +122,100 @@ export default function App() {
     : 0;
   const criticals = scenarios.filter((s) => s.severity === "CRITICAL").length;
 
+  const phase = status?.phase ?? "idle";
+  const phasePill = {
+    idle: { tone: "neutral" as const, label: "Idle" },
+    planning: { tone: "sky" as const, label: "Planning" },
+    running: { tone: "emerald" as const, label: "Running UAT" },
+  }[phase];
+
+  const panels: Record<string, React.ReactNode> = {
+    preview: (
+      <LiveBrowserPreview
+        frame={frame}
+        phase={phase}
+        headed={status?.headed ?? false}
+        appBaseUrl={status?.appBaseUrl ?? "http://localhost:3000"}
+        dragHandle={<DragHandle handleProps={layoutDnd.handleProps("preview")} label={`Move ${PANEL_LABEL.preview}`} />}
+      />
+    ),
+    board: (
+      <Board
+        scenarios={scenarios}
+        backlog={backlog}
+        runningIds={running}
+        onSelect={setSelected}
+        handleProps={layoutDnd.handleProps}
+      />
+    ),
+    request: (
+      <RequestPanel
+        specs={specs}
+        onRefreshSpecs={refreshSpecs}
+        dragHandle={<DragHandle handleProps={layoutDnd.handleProps("request")} label={`Move ${PANEL_LABEL.request}`} />}
+      />
+    ),
+    feed: (
+      <LiveFeed
+        events={events}
+        dragHandle={<DragHandle handleProps={layoutDnd.handleProps("feed")} label={`Move ${PANEL_LABEL.feed}`} />}
+      />
+    ),
+  };
+
   return (
-    <div className="min-h-screen bg-slate-950">
-      <header className="border-b border-slate-800 bg-slate-900/60 px-6 py-4">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-8 gap-y-3">
-          <div>
-            <h1 className="flex items-center gap-2 text-lg font-semibold">
+    <div className="min-h-screen">
+      {/* ------------------------------------------------------------ */}
+      {/* Header                                                       */}
+      {/* ------------------------------------------------------------ */}
+      <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/80 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-3 px-6 py-3">
+          <div className="flex items-center gap-3">
+            <span className="grid size-9 place-items-center rounded-xl border border-indigo-500/40 bg-indigo-500/15">
               <Activity className="h-5 w-5 text-indigo-400" />
-              PO Agent — Sprint QA Board
-            </h1>
-            <p className="text-xs text-slate-400">
-              Run {report?.runId ?? "—"} · started {report?.startedAt ? new Date(report.startedAt).toLocaleTimeString() : "—"}
-            </p>
+            </span>
+            <div>
+              <h1 className="flex items-center gap-2 text-lg font-semibold leading-tight text-slate-100">
+                PO Agent — Sprint QA Board
+              </h1>
+              <p className="text-xs text-slate-400">
+                Run {report?.runId ?? "—"} · started{" "}
+                {report?.startedAt ? new Date(report.startedAt).toLocaleTimeString() : "—"}
+              </p>
+            </div>
           </div>
-          <Stat icon={<Cpu className="h-4 w-4 text-sky-400" />} label="Model" value={report?.model ?? status?.model ?? "—"} />
-          <Stat icon={<CheckCircle2 className="h-4 w-4 text-emerald-400" />} label="Pass rate" value={`${passRate}%`} />
-          <Stat icon={<Clock className="h-4 w-4 text-violet-400" />} label="Spec compat (avg)" value={`${avgScore}`} />
-          <Stat
-            icon={<ShieldAlert className="h-4 w-4 text-red-400" />}
-            label="Critical blockers"
-            value={`${criticals}`}
-            danger={criticals > 0}
-          />
+
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <Stat
+              icon={<Cpu className="h-3.5 w-3.5 text-sky-300" />}
+              label="Model"
+              value={report?.model ?? status?.model ?? "—"}
+              tone="sky"
+              className="max-w-[220px]"
+            />
+            <Stat
+              icon={<CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" />}
+              label="Pass rate"
+              value={`${passRate}%`}
+              tone="emerald"
+            />
+            <Stat
+              icon={<Clock className="h-3.5 w-3.5 text-violet-300" />}
+              label="Spec compat (avg)"
+              value={`${avgScore}`}
+              tone="violet"
+            />
+            <Stat
+              icon={<ShieldAlert className="h-3.5 w-3.5 text-red-300" />}
+              label="Critical blockers"
+              value={`${criticals}`}
+              tone={criticals > 0 ? "red" : "neutral"}
+            />
+            <Badge tone={phasePill.tone} className="gap-1.5 px-2.5 py-1 text-[11px]">
+              <StatusDot active={phase !== "idle"} />
+              {phasePill.label}
+            </Badge>
+          </div>
         </div>
       </header>
 
@@ -131,57 +227,36 @@ export default function App() {
         onRefreshSpecs={refreshSpecs}
       />
 
+      {/* ------------------------------------------------------------ */}
+      {/* Draggable panel grid                                         */}
+      {/* ------------------------------------------------------------ */}
       <main className="mx-auto max-w-7xl px-6 py-6">
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-          <div className="xl:col-span-2">
-            <LiveBrowserPreview
-              frame={frame}
-              phase={status?.phase ?? "idle"}
-              headed={status?.headed ?? false}
-              appBaseUrl={status?.appBaseUrl ?? "http://localhost:3000"}
-            />
-            <Board
-              scenarios={scenarios}
-              backlog={backlog}
-              runningIds={running}
-              onSelect={setSelected}
-            />
-          </div>
-          <div className="space-y-6">
-            <RequestPanel specs={specs} onRefreshSpecs={refreshSpecs} />
-            <LiveFeed events={events} />
-          </div>
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
+          {layout.map((id) => (
+            <div
+              key={id}
+              {...layoutDnd.itemProps(id)}
+              className={cx(
+                "min-w-0",
+                PANEL_SPAN[id] ?? "",
+                layoutDnd.isDragging(id) && "opacity-40",
+                layoutDnd.isOver(id) && DROP_TARGET_RING
+              )}
+            >
+              {panels[id]}
+            </div>
+          ))}
         </div>
+
+        <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-slate-600">
+          <ListTodo className="h-3 w-3" />
+          Drag panel grips to rearrange — layout is saved locally.
+          <PlayCircle className="ml-2 h-3 w-3" />
+          Drag board column grips to reorder stages.
+        </p>
       </main>
 
-      <ScenarioDrawer
-        scenario={selected}
-        onClose={() => setSelected(null)}
-      />
+      <ScenarioDrawer scenario={selected} onClose={() => setSelected(null)} />
     </div>
   );
 }
-
-function Stat({
-  icon,
-  label,
-  value,
-  danger,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-  danger?: boolean;
-}) {
-  return (
-    <div className="flex items-center gap-2">
-      {icon}
-      <div>
-        <p className="text-[10px] uppercase tracking-wider text-slate-500">{label}</p>
-        <p className={`text-sm font-semibold ${danger ? "text-red-400" : "text-slate-100"}`}>{value}</p>
-      </div>
-    </div>
-  );
-}
-
-export { AlertOctagon };

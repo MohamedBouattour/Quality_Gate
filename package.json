@@ -23,6 +23,7 @@
     "serve": "tsx src/server/index.ts",
     "dashboard": "npm --prefix dashboard run dev",
     "dashboard:build": "npm --prefix dashboard run build",
+    "dashboard:build:watch": "npm --prefix dashboard run build:watch",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

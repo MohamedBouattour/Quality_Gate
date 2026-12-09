@@ -43,7 +43,7 @@ function resolveDefaultSpecFile(): string {
 export const config = {
   ollamaBaseUrl: process.env.OLLAMA_BASE_URL ?? "http://localhost:11434",
   model: process.env.OLLAMA_MODEL ?? "qwen3.5:9b",
-  numCtx: Number(process.env.OLLAMA_NUM_CTX ?? 32_768),
+  numCtx: Number(process.env.OLLAMA_NUM_CTX ?? 131_072),
 
   appBaseUrl: process.env.APP_BASE_URL ?? "http://localhost:3000",
 
@@ -54,7 +54,7 @@ export const config = {
 
   maxStepsPerScenario: Number(process.env.MAX_STEPS ?? 18),
   snapshotsToKeep: Number(process.env.SNAPSHOTS_TO_KEEP ?? 2),
-  llmTimeoutMs: Number(process.env.LLM_TIMEOUT_MS ?? 180_000),
+  llmTimeoutMs: Number(process.env.LLM_TIMEOUT_MS ?? 300_000),
 
   serverPort: Number(process.env.PORT ?? 8787),
 

@@ -1,1 +1,56 @@
 @import "tailwindcss";
+
+/* ------------------------------------------------------------------ */
+/* Base                                                                */
+/* ------------------------------------------------------------------ */
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  min-height: 100vh;
+}
+
+body {
+  @apply bg-slate-950 text-slate-200 antialiased;
+  background-image:
+    radial-gradient(60rem 40rem at 110% -10%, rgb(79 70 229 / 0.08), transparent 60%),
+    radial-gradient(50rem 32rem at -10% 0%, rgb(14 165 233 / 0.06), transparent 60%);
+  background-attachment: fixed;
+}
+
+::selection {
+  @apply bg-indigo-500/40 text-white;
+}
+
+/* Consistent thin scrollbars across dark panels */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(51 65 85) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  @apply rounded-full bg-slate-700;
+}
+*::-webkit-scrollbar-thumb:hover {
+  @apply bg-slate-600;
+}
+
+/* Reduced motion respect */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
