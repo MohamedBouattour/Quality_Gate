@@ -1,62 +1,453 @@
-import { Radio } from "lucide-react";
+import { useMemo, useState } from "react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  Check,
+  Flag,
+  Pause,
+  Play,
+  Radio,
+  Search,
+  Terminal,
+  Trash2,
+  X,
+} from "lucide-react";
 import type { LiveEvent } from "../api";
-import { Badge, EmptyState, Panel, cx } from "../ds";
+import { Badge, EmptyState, IconButton, Panel, cx } from "../ds";
 
-const EVENT_TONES: Record<string, { tone: "emerald" | "red" | "violet" | "sky"; label: string }> = {
-  "tool-call-ok": { tone: "emerald", label: "tool ok" },
-  "tool-call-fail": { tone: "red", label: "tool fail" },
-  "scenario-end": { tone: "violet", label: "scenario end" },
-};
+type FilterKind = "all" | "errors" | "tools" | "scenarios";
 
-function eventBadge(e: LiveEvent) {
+interface EventMeta {
+  tone: "emerald" | "red" | "violet" | "sky" | "amber" | "neutral";
+  label: string;
+  isError: boolean;
+  category: "tools" | "scenarios" | "other";
+  icon: React.ReactNode;
+}
+
+function classifyEvent(e: LiveEvent): EventMeta {
   if (e.type === "tool-call") {
-    return EVENT_TONES[e.ok ? "tool-call-ok" : "tool-call-fail"];
+    const ok = e.ok !== false;
+    return {
+      tone: ok ? "emerald" : "red",
+      label: e.tool || (ok ? "tool ok" : "tool fail"),
+      isError: !ok,
+      category: "tools",
+      icon: ok ? (
+        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+      ) : (
+        <AlertCircle className="h-3.5 w-3.5 text-red-400" />
+      ),
+    };
   }
-  return EVENT_TONES[e.type] ?? { tone: "sky" as const, label: e.type };
+  if (e.type === "scenario-start") {
+    return {
+      tone: "sky",
+      label: "scenario start",
+      isError: false,
+      category: "scenarios",
+      icon: <Play className="h-3.5 w-3.5 text-sky-400" />,
+    };
+  }
+  if (e.type === "scenario-end") {
+    const failed = e.status === "FAILED" || e.status === "BLOCKED";
+    return {
+      tone: failed ? "red" : "violet",
+      label: e.status ? e.status.toLowerCase() : "scenario end",
+      isError: failed,
+      category: "scenarios",
+      icon: <Flag className={cx("h-3.5 w-3.5", failed ? "text-red-400" : "text-violet-400")} />,
+    };
+  }
+  if (e.type === "error" || e.ok === false) {
+    return {
+      tone: "red",
+      label: e.type || "error",
+      isError: true,
+      category: "other",
+      icon: <AlertCircle className="h-3.5 w-3.5 text-red-400" />,
+    };
+  }
+  return {
+    tone: "sky",
+    label: e.type,
+    isError: false,
+    category: "other",
+    icon: <Terminal className="h-3.5 w-3.5 text-sky-400" />,
+  };
+}
+
+function formatTime(iso: string) {
+  try {
+    return new Date(iso).toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+  } catch {
+    return "";
+  }
+}
+
+function eventText(e: LiveEvent): string {
+  return e.summary ?? e.message ?? e.title ?? e.status ?? "";
 }
 
 export default function LiveFeed({
   events,
+  isLive = false,
+  onClear,
   dragHandle,
 }: {
   events: LiveEvent[];
+  isLive?: boolean;
+  onClear?: () => void;
   dragHandle?: React.ReactNode;
 }) {
-  const visible = events.slice(-14).reverse();
+  const [filter, setFilter] = useState<FilterKind>("all");
+  const [query, setQuery] = useState("");
+  const [paused, setPaused] = useState(false);
+  const [pausedSnapshot, setPausedSnapshot] = useState<LiveEvent[] | null>(null);
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const sourceEvents = paused && pausedSnapshot ? pausedSnapshot : events;
+  const bufferedWhilePaused = paused && pausedSnapshot ? Math.max(0, events.length - pausedSnapshot.length) : 0;
+
+  const togglePause = () => {
+    if (paused) {
+      setPaused(false);
+      setPausedSnapshot(null);
+    } else {
+      setPaused(true);
+      setPausedSnapshot(events);
+    }
+  };
+
+  const counts = useMemo(() => {
+    let errors = 0;
+    let tools = 0;
+    let scenarios = 0;
+    for (const e of sourceEvents) {
+      const m = classifyEvent(e);
+      if (m.isError) errors++;
+      if (m.category === "tools") tools++;
+      if (m.category === "scenarios") scenarios++;
+    }
+    return { all: sourceEvents.length, errors, tools, scenarios };
+  }, [sourceEvents]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return sourceEvents
+      .map((e, idx) => ({ e, idx, meta: classifyEvent(e) }))
+      .filter(({ e, meta }) => {
+        if (filter === "errors" && !meta.isError) return false;
+        if (filter === "tools" && meta.category !== "tools") return false;
+        if (filter === "scenarios" && meta.category !== "scenarios") return false;
+        if (!q) return true;
+        const haystack = [e.type, e.scenarioId, e.tool, e.summary, e.message, e.title, e.status, e.pageUrl]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        return haystack.includes(q);
+      })
+      .reverse();
+  }, [sourceEvents, filter, query]);
+
+  const copyEvent = (key: string, e: LiveEvent) => {
+    navigator.clipboard?.writeText(JSON.stringify(e, null, 2)).catch(() => {});
+    setCopiedKey(key);
+    window.setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1500);
+  };
+
+  const filterTabs: { id: FilterKind; label: string; count: number; alert?: boolean }[] = [
+    { id: "all", label: "All", count: counts.all },
+    { id: "errors", label: "Errors", count: counts.errors, alert: counts.errors > 0 },
+    { id: "tools", label: "Tools", count: counts.tools },
+    { id: "scenarios", label: "Scenarios", count: counts.scenarios },
+  ];
 
   return (
     <Panel
       title="Live activity (SSE)"
-      icon={<Radio className="h-3.5 w-3.5 animate-pulse text-sky-400" />}
+      icon={
+        <Radio
+          className={cx(
+            "h-3.5 w-3.5",
+            isLive && !paused ? "animate-pulse text-emerald-400" : "text-sky-400"
+          )}
+        />
+      }
       headerLeft={dragHandle}
-      actions={<Badge tone={events.length ? "sky" : "neutral"}>{events.length} events</Badge>}
+      actions={
+        <div className="flex items-center gap-1.5">
+          {counts.errors > 0 && (
+            <Badge tone="red" className="font-mono text-[10px]">
+              {counts.errors} err
+            </Badge>
+          )}
+          <Badge tone={sourceEvents.length ? "sky" : "neutral"} className="font-mono text-[10px]">
+            {sourceEvents.length}
+          </Badge>
+          {events.length > 0 && (
+            <IconButton
+              label={paused ? "Resume live stream" : "Pause live stream"}
+              onClick={togglePause}
+              className={cx(paused && "bg-amber-500/15 text-amber-300 hover:bg-amber-500/25")}
+            >
+              {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+            </IconButton>
+          )}
+          {onClear && events.length > 0 && (
+            <IconButton
+              label="Clear activity log"
+              onClick={() => {
+                setPaused(false);
+                setPausedSnapshot(null);
+                setExpandedKey(null);
+                onClear();
+              }}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </IconButton>
+          )}
+        </div>
+      }
       bodyClassName="p-0"
     >
-      <div className="max-h-56 space-y-1 overflow-y-auto p-3 font-mono text-[11px]">
-        {visible.map((e, i) => {
-          const meta = eventBadge(e);
+      {/* Filter & search bar */}
+      {sourceEvents.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-800/80 bg-slate-950/40 px-3 py-2">
+          <div className="flex items-center gap-1">
+            {filterTabs.map((tab) => {
+              const active = filter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setFilter(tab.id)}
+                  className={cx(
+                    "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors",
+                    active
+                      ? tab.alert
+                        ? "bg-red-500/20 text-red-200 ring-1 ring-inset ring-red-500/40"
+                        : "bg-indigo-500/20 text-indigo-200 ring-1 ring-inset ring-indigo-500/40"
+                      : "text-slate-400 hover:bg-slate-800/80 hover:text-slate-200"
+                  )}
+                >
+                  {tab.label}
+                  <span
+                    className={cx(
+                      "font-mono text-[10px]",
+                      active ? "opacity-90" : tab.alert ? "text-red-400" : "text-slate-500"
+                    )}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="relative ml-auto min-w-[120px] flex-1 sm:max-w-[180px]">
+            <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-500" />
+            <input
+              type="text"
+              value={query}
+              onChange={(ev) => setQuery(ev.target.value)}
+              placeholder="Filter events…"
+              aria-label="Filter live activity events"
+              className="w-full rounded-md border border-slate-800 bg-slate-900/80 py-1 pl-6 pr-6 text-[11px] text-slate-200 placeholder:text-slate-500 focus:border-indigo-500/60 focus:outline-none"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                aria-label="Clear search"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Paused banner */}
+      {paused && (
+        <div className="flex items-center justify-between border-b border-amber-500/20 bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-200">
+          <span>
+            Stream paused
+            {bufferedWhilePaused > 0 ? ` · +${bufferedWhilePaused} new event${bufferedWhilePaused === 1 ? "" : "s"}` : ""}
+          </span>
+          <button
+            type="button"
+            onClick={togglePause}
+            className="font-medium text-amber-300 underline decoration-amber-400/50 underline-offset-2 hover:text-amber-100"
+          >
+            Resume
+          </button>
+        </div>
+      )}
+
+      {/* Event list */}
+      <div className="max-h-[420px] divide-y divide-slate-800/60 overflow-y-auto">
+        {filtered.map(({ e, idx, meta }) => {
+          const rowKey = `${e.at}-${idx}`;
+          const isExpanded = expandedKey === rowKey;
+          const text = eventText(e);
+          const slow = e.latencyMs != null && e.latencyMs >= 2000;
+
           return (
-            <div key={i} className="flex gap-2">
-              <span className="shrink-0 text-slate-600">
-                {new Date(e.at).toLocaleTimeString()}
-              </span>
-              <Badge tone={meta.tone} className="shrink-0 normal-case">
-                {meta.label}
-              </Badge>
-              <span className={cx("truncate text-slate-300", meta.tone === "red" && "text-red-300")}>
-                {e.scenarioId ? `${e.scenarioId} ` : ""}
-                {e.summary ?? e.message ?? e.status ?? e.title ?? ""}
-                {e.type === "tool-call" && e.latencyMs != null ? ` (${e.latencyMs}ms)` : ""}
-              </span>
+            <div
+              key={rowKey}
+              className={cx(
+                "group transition-colors",
+                meta.isError
+                  ? "bg-red-950/15 hover:bg-red-950/25"
+                  : "hover:bg-slate-800/35"
+              )}
+            >
+              <button
+                type="button"
+                onClick={() => setExpandedKey(isExpanded ? null : rowKey)}
+                className="flex w-full items-start gap-2.5 px-3 py-2 text-left"
+              >
+                <span className="mt-0.5 shrink-0">{meta.icon}</span>
+
+                <div className="min-w-0 flex-1">
+                  {/* Top metadata row */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge tone={meta.tone} className="px-1.5 py-0 font-mono text-[10px] normal-case">
+                      {meta.label}
+                    </Badge>
+                    {e.scenarioId && (
+                      <span className="rounded bg-slate-800/90 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                        {e.scenarioId}
+                      </span>
+                    )}
+                    {e.step != null && (
+                      <span className="font-mono text-[10px] text-slate-500">#{e.step}</span>
+                    )}
+                    {e.latencyMs != null && (
+                      <span
+                        className={cx(
+                          "font-mono text-[10px]",
+                          meta.isError
+                            ? "text-red-400"
+                            : slow
+                              ? "text-amber-400"
+                              : "text-slate-500"
+                        )}
+                      >
+                        {e.latencyMs}ms
+                      </span>
+                    )}
+                    <span className="ml-auto shrink-0 font-mono text-[10px] text-slate-500">
+                      {formatTime(e.at)}
+                    </span>
+                  </div>
+
+                  {/* Message preview */}
+                  {text && (
+                    <p
+                      className={cx(
+                        "mt-1 text-xs leading-relaxed",
+                        !isExpanded && "line-clamp-2",
+                        meta.isError ? "text-red-200/90" : "text-slate-300"
+                      )}
+                    >
+                      {text}
+                    </p>
+                  )}
+                </div>
+
+                <span className="mt-0.5 shrink-0 text-slate-600 transition-colors group-hover:text-slate-400">
+                  {isExpanded ? (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  )}
+                </span>
+              </button>
+
+              {/* Expanded event details */}
+              {isExpanded && (
+                <div className="border-t border-slate-800/60 bg-slate-950/60 px-3 py-2.5 pl-9 text-[11px]">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-400">
+                    <span>
+                      <strong className="font-medium text-slate-500">type:</strong>{" "}
+                      <code className="font-mono text-slate-300">{e.type}</code>
+                    </span>
+                    {e.persona && (
+                      <span>
+                        <strong className="font-medium text-slate-500">persona:</strong>{" "}
+                        <span className="text-slate-300">{e.persona}</span>
+                      </span>
+                    )}
+                    {e.severity && e.severity !== "NONE" && (
+                      <span>
+                        <strong className="font-medium text-slate-500">severity:</strong>{" "}
+                        <span className="text-red-300">{e.severity}</span>
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => copyEvent(rowKey, e)}
+                      className="ml-auto inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+                    >
+                      {copiedKey === rowKey ? (
+                        <>
+                          <Check className="h-3 w-3 text-emerald-400" />
+                          Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" />
+                          Copy JSON
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  {e.pageUrl && (
+                    <p className="mt-1.5 truncate font-mono text-[10px] text-sky-400/90">
+                      {e.pageUrl}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           );
         })}
-        {visible.length === 0 && (
-          <EmptyState
-            icon={<Radio className="h-5 w-5" />}
-            title="Waiting for agent events…"
-            hint={'Click "Run UAT" above or run `po-agent run`.'}
-          />
+
+        {sourceEvents.length === 0 && (
+          <div className="p-4">
+            <EmptyState
+              icon={<Radio className="h-5 w-5" />}
+              title="Waiting for agent events…"
+              hint={'Click "Run UAT" above or run `po-agent run`.'}
+            />
+          </div>
+        )}
+
+        {sourceEvents.length > 0 && filtered.length === 0 && (
+          <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
+            <p className="text-xs text-slate-400">No events match the current filter.</p>
+            <button
+              type="button"
+              onClick={() => {
+                setFilter("all");
+                setQuery("");
+              }}
+              className="rounded-md bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-700"
+            >
+              Reset filters
+            </button>
+          </div>
         )}
       </div>
     </Panel>

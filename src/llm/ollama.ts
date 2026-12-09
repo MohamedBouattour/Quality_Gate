@@ -102,8 +102,11 @@ export async function chat(
     at: new Date().toISOString(),
   });
 
+  const controller = new AbortController();
   const timeoutSignal = AbortSignal.timeout(config.llmTimeoutMs);
-  const signal = opts.signal ? AbortSignal.any([opts.signal, timeoutSignal]) : timeoutSignal;
+  const signal = AbortSignal.any(
+    [controller.signal, timeoutSignal, ...(opts.signal ? [opts.signal] : [])]
+  );
 
   const res = await fetch(`${config.ollamaBaseUrl}/api/chat`, {
     method: "POST",
@@ -127,6 +130,7 @@ export async function chat(
   let promptTokens: number | null = null;
   let responseTokens: number | null = null;
   let doneSeen = false;
+  let totalThinking = 0;
 
   const flush = async (isDone = false) => {
     if (!pendingThinking && !pendingContent && !isDone) return;
@@ -170,6 +174,18 @@ export async function chat(
       const msg = parsed.message ?? {};
       if (typeof msg.thinking === "string" && msg.thinking) {
         pendingThinking += msg.thinking;
+        totalThinking += msg.thinking.length;
+        // Small models (e.g. qwen3.5:9b) can loop forever in thinking mode, emitting
+        // tens of thousands of chars without a single tool call or verdict.
+        // Fail fast instead of burning the full LLM_TIMEOUT_MS per step.
+        if (totalThinking > config.thinkingCharCap && !content && toolCalls.length === 0) {
+          await flush(false);
+          controller.abort();
+          throw new Error(
+            `Model stuck in a thinking loop: ${totalThinking} chars of thinking with no output ` +
+              `(cap ${config.thinkingCharCap}). Raise LLM_THINKING_CHAR_CAP or disable thinking.`
+          );
+        }
       }
       if (typeof msg.content === "string" && msg.content) {
         content += msg.content;

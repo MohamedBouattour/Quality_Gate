@@ -13,6 +13,7 @@ const TYPE_STYLES: Record<TicketType, string> = {
   BUG: "bg-red-500/15 text-red-300 border-red-500/40",
   BLOCKER: "bg-orange-500/15 text-orange-300 border-orange-500/40",
   CLARIFICATION: "bg-amber-500/15 text-amber-300 border-amber-500/40",
+  TASK: "bg-indigo-500/15 text-indigo-300 border-indigo-500/40",
 };
 
 const SEVERITY_STYLES: Record<Severity, string> = {

@@ -11,9 +11,11 @@ import {
 import Board from "./components/Board";
 import ScenarioDrawer from "./components/ScenarioDrawer";
 import LiveFeed from "./components/LiveFeed";
-import RequestPanel from "./components/RequestPanel";
+import ChatWithPo from "./components/ChatWithPo";
 import LiveBrowserPreview from "./components/LiveBrowserPreview";
 import RunControls from "./components/RunControls";
+import AgentStreamPanel, { type LlmStreamState } from "./components/AgentStreamPanel";
+import TicketsBoard from "./components/TicketsBoard";
 import { Badge, Stat, StatusDot, cx, DragHandle, DROP_TARGET_RING, useDragReorder, usePersistedState } from "./ds";
 import {
   fetchBacklog,
@@ -21,6 +23,7 @@ import {
   fetchReport,
   fetchSpecs,
   fetchStatus,
+  fetchTickets,
   selectSpec,
   subscribeEvents,
   type BacklogScenario,
@@ -30,21 +33,33 @@ import {
   type RunnerStatus,
   type ScenarioRun,
   type SpecFileInfo,
+  type Ticket,
 } from "./api";
 
-/** Panel registry: stable ids + grid span (xl grid is 3 columns wide). */
-const DEFAULT_LAYOUT = ["preview", "board", "request", "feed"] as const;
+/** Panel registry: stable ids + grid span (xl grid is 3 columns wide).
+ *  The "Chat with PO" widget is intentionally NOT a panel: it is optional,
+ *  non-configurable, and floats above the dashboard only after a full workflow. */
+const DEFAULT_LAYOUT = ["preview", "stream", "board", "feed"] as const;
 const PANEL_SPAN: Record<string, string> = {
   preview: "xl:col-span-2",
   board: "xl:col-span-2",
-  request: "",
+  stream: "",
   feed: "",
 };
 const PANEL_LABEL: Record<string, string> = {
   preview: "Live browser preview",
   board: "QA board",
-  request: "Send request",
+  stream: "Agent thinking & output",
   feed: "Live activity",
+};
+
+const IDLE_STREAM: LlmStreamState = {
+  phase: null,
+  thinking: "",
+  content: "",
+  active: false,
+  promptTokens: null,
+  responseTokens: null,
 };
 
 export default function App() {
@@ -56,9 +71,11 @@ export default function App() {
   const [specs, setSpecs] = useState<SpecFileInfo[]>([]);
   const [selectedSpec, setSelectedSpec] = useState("");
   const [selected, setSelected] = useState<ScenarioRun | null>(null);
+  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [llmStream, setLlmStream] = useState<LlmStreamState>(IDLE_STREAM);
 
   // Draggable dashboard layout, persisted across reloads.
-  const [layout, setLayout] = usePersistedState<string[]>("po.layout.v1", [...DEFAULT_LAYOUT]);
+  const [layout, setLayout] = usePersistedState<string[]>("po.layout.v2", [...DEFAULT_LAYOUT]);
   const layoutDnd = useDragReorder(
     layout.filter((id) => id in PANEL_SPAN), // guard against stale persisted ids
     (next) => setLayout(next)
@@ -78,6 +95,7 @@ export default function App() {
     fetchBacklog().then(setBacklog).catch(() => {});
     fetchStatus().then(setStatus).catch(() => {});
     fetchLatestFrame().then((f) => { if (f) setFrame(f); }).catch(() => {});
+    fetchTickets().then(setTickets).catch(() => {});
     refreshSpecs();
 
     const unsub = subscribeEvents(
@@ -97,6 +115,43 @@ export default function App() {
           if (name) setSelectedSpec(name);
         },
         onFrame: setFrame,
+        onTickets: setTickets,
+        onLlm: (ev) =>
+          setLlmStream((prev) => {
+            if (ev.reset) {
+              return {
+                phase: ev.phase,
+                scenarioId: ev.scenarioId,
+                step: ev.step,
+                thinking: "",
+                content: "",
+                active: true,
+                promptTokens: null,
+                responseTokens: null,
+              };
+            }
+            if (ev.done) {
+              return {
+                ...prev,
+                phase: ev.phase,
+                scenarioId: ev.scenarioId ?? prev.scenarioId,
+                step: ev.step ?? prev.step,
+                active: false,
+                promptTokens: ev.promptTokens ?? prev.promptTokens,
+                responseTokens: ev.responseTokens ?? prev.responseTokens,
+              };
+            }
+            return {
+              phase: ev.phase,
+              scenarioId: ev.scenarioId ?? prev.scenarioId,
+              step: ev.step ?? prev.step,
+              thinking: prev.thinking + (ev.thinkingDelta ?? ""),
+              content: prev.content + (ev.contentDelta ?? ""),
+              active: true,
+              promptTokens: prev.promptTokens,
+              responseTokens: prev.responseTokens,
+            };
+          }),
       }
     );
     return unsub;
@@ -123,6 +178,8 @@ export default function App() {
   const criticals = scenarios.filter((s) => s.severity === "CRITICAL").length;
 
   const phase = status?.phase ?? "idle";
+  // Full workflow = a UAT run that finished with at least one processed scenario.
+  const workflowComplete = Boolean(report?.finishedAt) && (report?.scenarios.length ?? 0) > 0;
   const phasePill = {
     idle: { tone: "neutral" as const, label: "Idle" },
     planning: { tone: "sky" as const, label: "Planning" },
@@ -148,16 +205,20 @@ export default function App() {
         handleProps={layoutDnd.handleProps}
       />
     ),
-    request: (
-      <RequestPanel
-        specs={specs}
-        onRefreshSpecs={refreshSpecs}
-        dragHandle={<DragHandle handleProps={layoutDnd.handleProps("request")} label={`Move ${PANEL_LABEL.request}`} />}
+    stream: (
+      <AgentStreamPanel
+        stream={llmStream}
+        runnerPhase={phase}
+        numCtx={status?.numCtx}
+        onClear={() => setLlmStream({ ...IDLE_STREAM })}
+        dragHandle={<DragHandle handleProps={layoutDnd.handleProps("stream")} label={`Move ${PANEL_LABEL.stream}`} />}
       />
     ),
     feed: (
       <LiveFeed
         events={events}
+        isLive={phase !== "idle"}
+        onClear={() => setEvents([])}
         dragHandle={<DragHandle handleProps={layoutDnd.handleProps("feed")} label={`Move ${PANEL_LABEL.feed}`} />}
       />
     ),
@@ -231,7 +292,7 @@ export default function App() {
       {/* Draggable panel grid                                         */}
       {/* ------------------------------------------------------------ */}
       <main className="mx-auto max-w-7xl px-6 py-6">
-        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3 xl:grid-flow-row-dense">
           {layout.map((id) => (
             <div
               key={id}
@@ -248,6 +309,13 @@ export default function App() {
           ))}
         </div>
 
+        <TicketsBoard
+          tickets={tickets}
+          scenarios={scenarios}
+          onTicketsChange={setTickets}
+          onInspectScenario={setSelected}
+        />
+
         <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-slate-600">
           <ListTodo className="h-3 w-3" />
           Drag panel grips to rearrange — layout is saved locally.
@@ -257,6 +325,10 @@ export default function App() {
       </main>
 
       <ScenarioDrawer scenario={selected} onClose={() => setSelected(null)} />
+
+      {/* Floating "Chat with PO" widget — optional, non-configurable, shown only
+          after a full workflow (Plan → Run UAT) has been processed. */}
+      {workflowComplete && <ChatWithPo />}
     </div>
   );
 }

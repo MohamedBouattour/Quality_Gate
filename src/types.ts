@@ -95,7 +95,7 @@ export interface LiveFrame {
 export type RunnerPhase = "idle" | "planning" | "running";
 
 export type TicketStatus = "TODO" | "IN_PROGRESS" | "DONE";
-export type TicketType = "BUG" | "BLOCKER" | "CLARIFICATION";
+export type TicketType = "BUG" | "BLOCKER" | "CLARIFICATION" | "TASK";
 
 export interface Ticket {
   id: string;

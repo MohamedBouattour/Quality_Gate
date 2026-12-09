@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Eye, EyeOff, FileText, ListTodo, Play, RefreshCw, Square } from "lucide-react";
+import { Brain, Eye, EyeOff, FileText, ListTodo, Play, RefreshCw, Square } from "lucide-react";
 import { stopRun, triggerPlan, triggerRun, type RunnerStatus, type SpecFileInfo } from "../api";
 import { Alert, Button, IconButton, Input, Label, Select, Tooltip } from "../ds";
 
@@ -18,6 +18,7 @@ export default function RunControls({
 }) {
   const [appUrl, setAppUrl] = useState(status?.appBaseUrl ?? "http://localhost:3000");
   const [headed, setHeaded] = useState(status?.headed ?? false);
+  const [think, setThink] = useState(status?.think ?? true);
   // Sync form state from server status during render (avoids cascading effect renders).
   const [syncedFrom, setSyncedFrom] = useState(status);
   if (status !== syncedFrom) {
@@ -45,7 +46,7 @@ export default function RunControls({
     setError(null);
     setPending(true);
     try {
-      const res = await triggerPlan({ specFile: selectedSpec || undefined });
+      const res = await triggerPlan({ specFile: selectedSpec || undefined, think });
       if (res.error) setError(res.error);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -63,6 +64,7 @@ export default function RunControls({
         headed,
         appBaseUrl: appUrl.trim(),
         specFile: selectedSpec || undefined,
+        think,
       });
       if (res.error) setError(res.error);
     } catch (err) {
@@ -142,6 +144,26 @@ export default function RunControls({
         >
           {headed ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
           {headed ? "Headed window" : "Headless"}
+        </Button>
+
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setThink((v) => !v)}
+          disabled={busy}
+          title={
+            think
+              ? "Thinking enabled: the LLM reasons step-by-step while planning and testing (slower, more thorough)"
+              : "Thinking disabled: direct answers only (faster)"
+          }
+          className={
+            think
+              ? "border-violet-500/50 bg-violet-500/15 text-violet-200 hover:bg-violet-500/25"
+              : "border border-slate-700 bg-slate-800/70 text-slate-400 hover:bg-slate-800"
+          }
+        >
+          <Brain className="h-3.5 w-3.5" />
+          {think ? "Thinking: On" : "Thinking: Off"}
         </Button>
 
         <Tooltip

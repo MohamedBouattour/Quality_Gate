@@ -74,7 +74,7 @@ export interface LiveFrame {
 export type RunnerPhase = "idle" | "planning" | "running";
 
 export type TicketStatus = "TODO" | "IN_PROGRESS" | "DONE";
-export type TicketType = "BUG" | "BLOCKER" | "CLARIFICATION";
+export type TicketType = "BUG" | "BLOCKER" | "CLARIFICATION" | "TASK";
 
 export interface Ticket {
   id: string;
@@ -265,6 +265,11 @@ export async function fetchModelStatus(): Promise<ModelStatus> {
   return res.json();
 }
 
+export interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
 export type ChatStreamEvent =
   | { type: "start"; model: string; numCtx?: number; stage?: string }
   | { type: "thinking"; text: string }
@@ -279,9 +284,9 @@ export type ChatStreamEvent =
     }
   | { type: "error"; message: string };
 
-/** POST a request to the local LLM and stream NDJSON progress events. */
+/** POST a conversation to the local LLM and stream NDJSON progress events. */
 export async function streamChat(
-  body: { prompt: string; fileText?: string; fileName?: string; numCtx?: number; think?: boolean },
+  body: { messages?: ChatMessage[]; prompt?: string; fileText?: string; fileName?: string; numCtx?: number; think?: boolean },
   onEvent: (e: ChatStreamEvent) => void,
   signal?: AbortSignal
 ): Promise<void> {

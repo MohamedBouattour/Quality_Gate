@@ -40,6 +40,35 @@ function resolveDefaultSpecFile(): string {
   return candidate;
 }
 
+/** Spec file name → app URL registry (auto-matching). Edit config/app-urls.json. */
+function loadSpecAppUrls(): Record<string, string> {
+  const file = path.join(packageRoot, "config", "app-urls.json");
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (parsed && typeof parsed === "object") {
+      const out: Record<string, string> = {};
+      for (const [key, value] of Object.entries(parsed)) {
+        if (typeof value === "string" && /^https?:\/\//i.test(value)) out[key.toLowerCase()] = value;
+      }
+      return out;
+    }
+  } catch {
+    /* no registry yet — APP_BASE_URL fallback applies */
+  }
+  return {};
+}
+
+export const specAppUrls = loadSpecAppUrls();
+
+const SPEC_NAME_EXT_RE = /\.(md|markdown|txt|json)$/i;
+
+/** Look up the registered app URL for a spec file (exact file name, then name without extension). */
+export function matchedAppUrl(specFile: string): string | undefined {
+  const base = path.basename(specFile).toLowerCase();
+  if (specAppUrls[base]) return specAppUrls[base];
+  return specAppUrls[base.replace(SPEC_NAME_EXT_RE, "")];
+}
+
 export const config = {
   ollamaBaseUrl: process.env.OLLAMA_BASE_URL ?? "http://localhost:11434",
   model: process.env.OLLAMA_MODEL ?? "qwen3.5:9b",
@@ -55,12 +84,13 @@ export const config = {
   maxStepsPerScenario: Number(process.env.MAX_STEPS ?? 18),
   snapshotsToKeep: Number(process.env.SNAPSHOTS_TO_KEEP ?? 2),
   llmTimeoutMs: Number(process.env.LLM_TIMEOUT_MS ?? 300_000),
+  thinkingCharCap: Number(process.env.LLM_THINKING_CHAR_CAP ?? 24_000),
 
   serverPort: Number(process.env.PORT ?? 8787),
 
   headless: (process.env.HEADLESS ?? "true").toLowerCase() !== "false",
   mcpCommand: process.env.MCP_COMMAND ?? "npx",
-  mcpArgs: (process.env.MCP_ARGS ?? "@playwright/mcp@latest --caps=devtools").split(" ").filter(Boolean),
+  mcpArgs: (process.env.MCP_ARGS ?? "@playwright/mcp@latest --caps=devtools --isolated").split(" ").filter(Boolean),
 };
 
 export const videoDir = path.join(config.artifactsDir, "videos");

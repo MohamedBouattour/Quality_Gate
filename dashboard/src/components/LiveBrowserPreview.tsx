@@ -54,7 +54,7 @@ export default function LiveBrowserPreview({
 
   return (
     <>
-      <section className="mb-6 overflow-hidden rounded-xl border border-slate-800 bg-slate-900/40 shadow-lg shadow-slate-950/20">
+      <section className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/40 shadow-lg shadow-slate-950/20">
         {/* Browser window chrome */}
         <div className="flex flex-wrap items-center gap-3 border-b border-slate-800 bg-slate-900/80 px-3 py-2">
           <div className="flex items-center gap-1.5">

@@ -18,11 +18,13 @@ export default function AgentStreamPanel({
   runnerPhase,
   numCtx,
   onClear,
+  dragHandle,
 }: {
   stream: LlmStreamState;
   runnerPhase: RunnerPhase;
   numCtx?: number;
   onClear: () => void;
+  dragHandle?: React.ReactNode;
 }) {
   const [showThinking, setShowThinking] = useState(true);
   const thinkingRef = useRef<HTMLDivElement | null>(null);
@@ -55,6 +57,7 @@ export default function AgentStreamPanel({
   return (
     <section className="rounded-xl border border-slate-800 bg-slate-900/30">
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 px-4 py-2">
+        {dragHandle}
         <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
           {isWorking ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-400" />

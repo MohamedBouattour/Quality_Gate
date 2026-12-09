@@ -4,7 +4,7 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
-import { config, liveDir, packageRoot, specsDir } from "../config.js";
+import { config, liveDir, matchedAppUrl, packageRoot, specsDir } from "../config.js";
 import { openDashboardTab } from "../openBrowser.js";
 import { loadReport, loadTickets, saveTickets } from "../report.js";
 import { estimateTokens } from "../util.js";
@@ -30,6 +30,16 @@ function resolveSafeSpecPath(name: unknown): string | null {
   const prefix = base.endsWith(path.sep) ? base : base + path.sep;
   if (!target.startsWith(prefix)) return null;
   return target;
+}
+
+/** Auto-match the selected spec file to its registered app URL (config/app-urls.json). Returns the matched URL or undefined. */
+function applySpecAppMatch(specFile: string): string | undefined {
+  const matched = matchedAppUrl(specFile);
+  if (matched && matched !== config.appBaseUrl) {
+    config.appBaseUrl = matched;
+    return matched;
+  }
+  return undefined;
 }
 
 async function listSpecFiles(): Promise<Array<{ name: string; sizeBytes: number }>> {
@@ -138,6 +148,9 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
   let lastTicketsStr = "";
   let eventsOffset = 0;
 
+  // Auto-match the .env-selected spec to its registered app URL before first status snapshot.
+  applySpecAppMatch(config.specFile);
+
   const status: RunnerStatus = {
     phase: "idle",
     headed: !config.headless,
@@ -176,25 +189,45 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
   app.use("/api/artifacts", express.static(config.artifactsDir));
 
   /**
-   * Chat with the local Ollama model. Accepts { prompt, fileText?, fileName?, numCtx?, think? }
-   * and streams NDJSON progress events back to the dashboard:
+   * Chat with the local Ollama model. Accepts { messages: [{role, content}...] } for
+   * multi-turn conversations (the floating "Chat with PO" widget), or the legacy
+   * { prompt, fileText?, fileName?, numCtx?, think? } single-turn shape, and streams
+   * NDJSON progress events back:
    *   {type:"start"} {type:"thinking", text} {type:"token", text} {type:"done", ...stats} {type:"error"}
    */
   app.post("/api/chat", express.json({ limit: "12mb" }), async (req, res) => {
-    const { prompt, fileText, fileName, numCtx, think } = req.body ?? {};
-    if (typeof prompt !== "string" || !prompt.trim()) {
-      res.status(400).json({ error: "prompt is required" });
-      return;
+    const { prompt, fileText, fileName, numCtx, think, messages } = req.body ?? {};
+
+    const chatMessages: Array<{ role: string; content: string }> = [];
+    if (Array.isArray(messages)) {
+      for (const m of messages) {
+        if (
+          m &&
+          typeof m === "object" &&
+          (m.role === "user" || m.role === "assistant") &&
+          typeof m.content === "string" &&
+          m.content.trim()
+        ) {
+          chatMessages.push({ role: m.role, content: m.content });
+        }
+      }
+    }
+
+    if (chatMessages.length === 0) {
+      if (typeof prompt !== "string" || !prompt.trim()) {
+        res.status(400).json({ error: "prompt or messages is required" });
+        return;
+      }
+      const userContent = fileText
+        ? `File "${fileName ?? "input.txt"}" (${estimateTokens(fileText)} tokens est.):\n\n${fileText}\n\n---\n\nRequest: ${prompt}`
+        : prompt;
+      chatMessages.push({ role: "user", content: userContent });
     }
 
     const effectiveNumCtx =
       typeof numCtx === "number" && Number.isFinite(numCtx) && numCtx >= 2048
         ? Math.min(262_144, Math.round(numCtx))
         : config.numCtx;
-
-    const userContent = fileText
-      ? `File "${fileName ?? "input.txt"}" (${estimateTokens(fileText)} tokens est.):\n\n${fileText}\n\n---\n\nRequest: ${prompt}`
-      : prompt;
 
     res.writeHead(200, {
       "content-type": "application/x-ndjson",
@@ -222,7 +255,7 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
             role: "system",
             content: CHAT_SYSTEM_PROMPT,
           },
-          { role: "user", content: userContent },
+          ...chatMessages,
         ],
         options: { num_ctx: effectiveNumCtx },
         stream: true,
@@ -356,8 +389,10 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
     }
     config.specFile = filePath;
     status.specFile = filePath;
+    const matchedUrl = applySpecAppMatch(config.specFile);
+    if (matchedUrl) status.appBaseUrl = matchedUrl;
     broadcast("status", status);
-    res.json({ selected: name, specFile: config.specFile });
+    res.json({ selected: name, specFile: config.specFile, appBaseUrl: config.appBaseUrl });
   });
 
   app.post("/api/plan", express.json(), (req, res) => {
@@ -374,6 +409,8 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
       }
       config.specFile = filePath;
       status.specFile = filePath;
+      const matchedUrl = applySpecAppMatch(config.specFile);
+      if (matchedUrl) status.appBaseUrl = matchedUrl;
     }
     if (typeof body.think === "boolean") {
       status.think = body.think;
@@ -421,9 +458,14 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
       config.specFile = filePath;
       status.specFile = filePath;
     }
-    if (typeof body.appBaseUrl === "string" && /^https?:\/\//i.test(body.appBaseUrl.trim())) {
-      config.appBaseUrl = body.appBaseUrl.trim();
-      status.appBaseUrl = config.appBaseUrl;
+    const rawUrl: string = typeof body.appBaseUrl === "string" ? body.appBaseUrl.trim() : "";
+    if (/^https?:\/\//i.test(rawUrl)) {
+      config.appBaseUrl = rawUrl;
+      status.appBaseUrl = rawUrl;
+    } else {
+      // No explicit URL: keep the spec and its registered app URL in sync.
+      const matchedUrl = applySpecAppMatch(config.specFile);
+      if (matchedUrl) status.appBaseUrl = matchedUrl;
     }
     if (typeof body.headed === "boolean") {
       status.headed = body.headed;

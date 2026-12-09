@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { config } from "./config.js";
+import { config, matchedAppUrl } from "./config.js";
 import { assertModelAvailable } from "./llm/ollama.js";
 import { planScenarios } from "./spec/planner.js";
 import { runScenario } from "./agent/runner.js";
@@ -26,6 +26,8 @@ export async function loadUsers(): Promise<UsersFile> {
 
 export async function executePlan(opts: { think?: boolean; signal?: AbortSignal } = {}): Promise<Scenario[]> {
   const [users, spec] = await Promise.all([loadUsers(), readSpec()]);
+  const matchedUrl = matchedAppUrl(config.specFile);
+  if (matchedUrl) config.appBaseUrl = matchedUrl;
   await assertModelAvailable();
   log(`Planning scenarios from ${path.basename(config.specFile)} with ${config.model}…`);
   await emitEvent({
@@ -50,6 +52,10 @@ export async function executeRun(
   opts: { headed?: boolean; think?: boolean; signal?: AbortSignal } = {}
 ): Promise<RunReport> {
   const users = await loadUsers();
+  {
+    const matchedUrl = matchedAppUrl(config.specFile);
+    if (matchedUrl) config.appBaseUrl = matchedUrl;
+  }
   await assertModelAvailable();
 
   const currentSpecName = path.basename(config.specFile);

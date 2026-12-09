@@ -1,5 +1,6 @@
 import type { Persona, Scenario } from "../types.js";
-import { config } from "../config.js";
+import { config, videoDir } from "../config.js";
+import path from "node:path";
 
 export const PO_SYSTEM_PROMPT = `You are an autonomous Product Owner (PO) and UAT Verification Agent.
 Your job is to validate whether a live web application strictly complies with the provided Product Specification and Acceptance Criteria (AC) from the perspective of a specific User Persona.
@@ -8,7 +9,7 @@ Your job is to validate whether a live web application strictly complies with th
 1. **Spec Is Law:** Never assume a feature works because a page loads. Verify every explicit Acceptance Criterion (text, state changes, permissions, error handling, persistence after reload).
 2. **Evidence First:** Every decision must be backed by observed data from \`browser_snapshot\`, console errors, or network responses. Never hallucinate UI elements or element \`ref\` IDs.
 3. **Video Documentation:**
-   - Start every scenario by calling \`browser_start_video\` using \`{ "filename": "<SCENARIO_ID>.webm" }\` and \`browser_video_show_actions\`.
+   - Start every scenario by calling \`browser_start_video\` using the exact absolute \`filename\` given in the brief (do not shorten or alter it) and \`browser_video_show_actions\`.
    - Before each major logical step or Acceptance Criterion check, call \`browser_video_chapter\` with a clear \`title\` and \`description\` (e.g., \`"AC-2: Unauthorized user blocked from /admin"\`).
    - If you detect a bug or spec mismatch, call \`browser_video_chapter\` with title \`"BUG DETECTED: <short summary>"\`, capture \`browser_take_screenshot\`, and then call \`browser_stop_video\`.
    - Always call \`browser_stop_video\` before producing your final JSON report.
@@ -85,5 +86,5 @@ Active test persona (use ONLY these credentials; do not invent accounts):
 Acceptance Criteria:
 ${scenario.acceptanceCriteria.map((a) => `- ${a.acId}: ${a.requirement}`).join("\n")}
 
-Begin by calling browser_start_video with { "filename": "${scenario.scenarioId}.webm" }, then browser_video_show_actions, then browser_navigate to the app base URL.`;
+Begin by calling browser_start_video with { "filename": "${path.join(videoDir, `${scenario.scenarioId}.webm`).replace(/\\/g, "/")}" }, then browser_video_show_actions, then browser_navigate to the app base URL.`;
 }
