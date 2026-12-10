@@ -30,14 +30,14 @@ export default function ScenarioDrawer({
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/60" onClick={onClose}>
       <div
-        className="h-full w-full max-w-4xl overflow-y-auto border-l border-slate-800 bg-slate-950 p-6"
+        className="h-full w-full max-w-4xl overflow-y-auto border-l border-hair bg-inset p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-start justify-between gap-4">
           <div>
-            <p className="font-mono text-xs text-slate-500">{scenario.scenarioId}</p>
+            <p className="font-mono text-xs text-fg3">{scenario.scenarioId}</p>
             <h2 className="text-lg font-semibold">{scenario.title}</h2>
-            <p className="mt-1 text-sm text-slate-400">{scenario.summary}</p>
+            <p className="mt-1 text-sm text-fg2">{scenario.summary}</p>
           </div>
           <IconButton label="Close scenario details" onClick={onClose} className="size-8">
             <X className="h-4 w-4" />
@@ -87,14 +87,14 @@ function VideoPlayer({
   return (
     <div className="space-y-3">
       {videoFile && !showScreenshot ? (
-        <div className="overflow-hidden rounded-lg border border-slate-700 bg-black">
+        <div className="overflow-hidden rounded-lg border border-hair2 bg-black">
           <video
             ref={videoRef}
             src={artifactUrl(videoFile)}
             controls
             className="max-h-[420px] w-full"
           />
-          <div className="flex items-center justify-between bg-slate-900 px-3 py-2 text-xs text-slate-300">
+          <div className="flex items-center justify-between bg-panelhigh/70 px-3 py-2 text-xs text-fg2">
             <span className="truncate">Playwright screencast: {videoFile}</span>
             <div className="flex gap-1">
               {SPEEDS.map((rate) => (
@@ -102,7 +102,7 @@ function VideoPlayer({
                   key={rate}
                   onClick={() => setSpeed(rate)}
                   className={`rounded px-2 py-0.5 ${
-                    speed === rate ? "bg-indigo-600 text-white" : "bg-slate-800 hover:bg-slate-700"
+                    speed === rate ? "bg-brandstrong text-white" : "bg-panelhigh/80 hover:bg-panelhigh"
                   }`}
                 >
                   {rate}x
@@ -112,18 +112,18 @@ function VideoPlayer({
           </div>
         </div>
       ) : screenshotFile ? (
-        <div className="rounded-lg border border-red-500/40 bg-black">
+        <div className="rounded-lg border border-bad/40 bg-black">
           <img
             src={artifactUrl(screenshotFile)}
             alt="Failure screenshot"
             className="max-h-[420px] w-full object-contain"
           />
-          <p className="bg-slate-900 px-3 py-2 text-xs text-slate-300">
+          <p className="bg-panelhigh/70 px-3 py-2 text-xs text-fg2">
             <Camera className="mr-1 inline h-3 w-3" /> Failure screenshot: {screenshotFile}
           </p>
         </div>
       ) : (
-        <p className="rounded-lg border border-slate-800 bg-slate-900/40 p-4 text-sm text-slate-400">
+        <p className="rounded-lg border border-hair bg-panel/50 p-4 text-sm text-fg2">
           {videoFile
             ? "Recording was cleaned up (scenario PASSED)."
             : "No video recorded for this scenario."}
@@ -133,7 +133,7 @@ function VideoPlayer({
       {videoFile && screenshotFile && (
         <button
           onClick={() => setShowScreenshot((v) => !v)}
-          className="flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800"
+          className="flex items-center gap-1.5 rounded-lg border border-hair2 px-3 py-1.5 text-xs text-fg2 hover:bg-panelhigh/80"
         >
           <Image className="h-3.5 w-3.5" />
           {showScreenshot ? "Show video" : "Show failure screenshot"}
@@ -145,36 +145,36 @@ function VideoPlayer({
 
 function AcTable({ scenario }: { scenario: ScenarioRun }) {
   return (
-    <section className="rounded-lg border border-slate-800">
-      <h3 className="flex items-center gap-2 border-b border-slate-800 px-3 py-2 text-sm font-semibold">
-        <ListChecks className="h-4 w-4 text-indigo-400" /> Acceptance Criteria — Expected vs Actual
+    <section className="rounded-lg border border-hair">
+      <h3 className="flex items-center gap-2 border-b border-hair px-3 py-2 text-sm font-semibold">
+        <ListChecks className="h-4 w-4 text-brand" /> Acceptance Criteria — Expected vs Actual
       </h3>
-      <div className="divide-y divide-slate-800">
+      <div className="divide-y divide-hair">
         {scenario.acceptanceCriteriaResults.map((ac) => (
           <div key={ac.acId} className="p-3 text-xs">
             <div className="mb-2 flex items-center gap-2">
               <Badge tone={ac.passed ? "emerald" : "red"} className="text-[10px] font-semibold">
                 {ac.acId} {ac.passed ? "PASS" : "FAIL"}
               </Badge>
-              <span className="text-slate-300">{ac.requirement}</span>
+              <span className="text-fg2">{ac.requirement}</span>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div className="rounded bg-slate-900 p-2">
-                <p className="mb-1 font-medium text-slate-500">Expected (Spec)</p>
-                <p className="text-slate-200">{ac.expected}</p>
+              <div className="rounded bg-panelhigh/70 p-2">
+                <p className="mb-1 font-medium text-fg3">Expected (Spec)</p>
+                <p className="text-fg">{ac.expected}</p>
               </div>
-              <div className="rounded bg-slate-900 p-2">
-                <p className="mb-1 font-medium text-slate-500">Actual (Observed)</p>
-                <p className={ac.passed ? "text-slate-200" : "text-red-200"}>{ac.actual}</p>
+              <div className="rounded bg-panelhigh/70 p-2">
+                <p className="mb-1 font-medium text-fg3">Actual (Observed)</p>
+                <p className={ac.passed ? "text-fg" : "text-bad/80"}>{ac.actual}</p>
               </div>
             </div>
             {ac.timestampHint && (
-              <p className="mt-1 text-[10px] text-slate-600">Video chapter: {ac.timestampHint}</p>
+              <p className="mt-1 text-[10px] text-fg3/80">Video chapter: {ac.timestampHint}</p>
             )}
           </div>
         ))}
         {scenario.acceptanceCriteriaResults.length === 0 && (
-          <p className="p-3 text-xs text-slate-500">No ACs recorded.</p>
+          <p className="p-3 text-xs text-fg3">No ACs recorded.</p>
         )}
       </div>
     </section>
@@ -212,9 +212,9 @@ function LinkedTickets({
   }
 
   return (
-    <section className="rounded-lg border border-slate-800">
-      <h3 className="flex items-center gap-2 border-b border-slate-800 px-3 py-2 text-sm font-semibold text-slate-200">
-        <TicketIcon className="h-4 w-4 text-indigo-400" />
+    <section className="rounded-lg border border-hair">
+      <h3 className="flex items-center gap-2 border-b border-hair px-3 py-2 text-sm font-semibold text-fg">
+        <TicketIcon className="h-4 w-4 text-brand" />
         Tracked Tickets ({tickets.length})
       </h3>
       {error && (
@@ -222,35 +222,35 @@ function LinkedTickets({
           <Alert tone="error">{error}</Alert>
         </div>
       )}
-      <div className="divide-y divide-slate-800">
+      <div className="divide-y divide-hair">
         {tickets.map((t) => {
           const stMeta = TICKET_STATUS_META[t.status];
           const isBusy = busyId === t.id;
           return (
             <div key={t.id} className="space-y-2 p-3 text-xs">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="font-mono text-[10px] text-slate-400">{t.id}</span>
+                <span className="font-mono text-[10px] text-fg2">{t.id}</span>
                 <Badge tone={TICKET_TYPE_TONE[t.type]}>{t.type}</Badge>
                 <Badge tone={t.severity === "CRITICAL" ? "red" : t.severity === "MAJOR" ? "orange" : "amber"}>
                   {t.severity}
                 </Badge>
                 <Badge tone={stMeta.tone}>{stMeta.label}</Badge>
               </div>
-              <p className="font-semibold text-slate-100">{t.title}</p>
+              <p className="font-semibold text-fg">{t.title}</p>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <div className="rounded bg-slate-900 p-2">
-                  <p className="mb-1 font-medium text-slate-500">Expected</p>
-                  <p className="text-slate-200">{t.expected}</p>
+                <div className="rounded bg-panelhigh/70 p-2">
+                  <p className="mb-1 font-medium text-fg3">Expected</p>
+                  <p className="text-fg">{t.expected}</p>
                 </div>
-                <div className="rounded bg-slate-900 p-2">
-                  <p className="mb-1 font-medium text-slate-500">Actual</p>
-                  <p className="text-red-200">{t.actual}</p>
+                <div className="rounded bg-panelhigh/70 p-2">
+                  <p className="mb-1 font-medium text-fg3">Actual</p>
+                  <p className="text-bad/80">{t.actual}</p>
                 </div>
               </div>
               {t.stepsToReproduce.length > 0 && (
                 <div>
-                  <p className="mb-1 font-medium text-slate-500">Steps to reproduce</p>
-                  <ol className="list-decimal space-y-0.5 pl-4 text-slate-300">
+                  <p className="mb-1 font-medium text-fg3">Steps to reproduce</p>
+                  <ol className="list-decimal space-y-0.5 pl-4 text-fg2">
                     {t.stepsToReproduce.map((s, i) => (
                       <li key={i}>{s}</li>
                     ))}
@@ -259,8 +259,8 @@ function LinkedTickets({
               )}
               {t.consoleOrNetworkErrors && t.consoleOrNetworkErrors.length > 0 && (
                 <div>
-                  <p className="mb-1 font-medium text-slate-500">Console / network errors</p>
-                  <ul className="space-y-0.5 rounded bg-slate-950/80 p-2 font-mono text-[11px] text-red-300">
+                  <p className="mb-1 font-medium text-fg3">Console / network errors</p>
+                  <ul className="space-y-0.5 rounded bg-inset/80 p-2 font-mono text-[11px] text-bad">
                     {t.consoleOrNetworkErrors.map((e, i) => (
                       <li key={i}>{e}</li>
                     ))}
@@ -273,7 +273,7 @@ function LinkedTickets({
                     type="button"
                     disabled={isBusy}
                     onClick={() => moveTicket(t, "IN_PROGRESS")}
-                    className="rounded border border-sky-500/40 bg-sky-500/10 px-2 py-1 text-[10px] font-medium text-sky-200 hover:bg-sky-500/20 disabled:opacity-40"
+                    className="rounded border border-info/40 bg-info/10 px-2 py-1 text-[10px] font-medium text-info hover:bg-info/20 disabled:opacity-40"
                   >
                     {t.status === "DONE" ? "Reopen" : "Start"}
                   </button>
@@ -283,7 +283,7 @@ function LinkedTickets({
                     type="button"
                     disabled={isBusy}
                     onClick={() => moveTicket(t, "DONE")}
-                    className="rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-[10px] font-medium text-emerald-200 hover:bg-emerald-500/20 disabled:opacity-40"
+                    className="rounded border border-ok/40 bg-ok/10 px-2 py-1 text-[10px] font-medium text-ok hover:bg-ok/20 disabled:opacity-40"
                   >
                     Done
                   </button>
@@ -293,7 +293,7 @@ function LinkedTickets({
                     type="button"
                     disabled={isBusy}
                     onClick={() => moveTicket(t, "TODO")}
-                    className="rounded border border-slate-700 px-2 py-1 text-[10px] text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+                    className="rounded border border-hair2 px-2 py-1 text-[10px] text-fg2 hover:bg-panelhigh/80 disabled:opacity-40"
                   >
                     To Do
                   </button>
@@ -305,7 +305,7 @@ function LinkedTickets({
                   size="sm"
                   className="ml-auto shrink-0 px-2 py-1 text-[10px]"
                 >
-                  {copiedId === t.id ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                  {copiedId === t.id ? <Check className="h-3 w-3 text-ok" /> : <Copy className="h-3 w-3" />}
                   {copiedId === t.id ? "Copied!" : "Copy Markdown"}
                 </Button>
               </div>
@@ -348,15 +348,15 @@ function DefectList({ scenario }: { scenario: ScenarioRun }) {
   if (!scenario.defects.length) return null;
 
   return (
-    <section className="rounded-lg border border-red-500/40">
-      <h3 className="border-b border-red-500/30 px-3 py-2 text-sm font-semibold text-red-300">
+    <section className="rounded-lg border border-bad/40">
+      <h3 className="border-b border-bad/30 px-3 py-2 text-sm font-semibold text-bad">
         Generated Bug Tickets ({scenario.defects.length})
       </h3>
-      <div className="divide-y divide-red-500/20">
+      <div className="divide-y divide-bad/20">
         {scenario.defects.map((d) => (
           <div key={d.title} className="p-3 text-xs">
             <div className="flex items-center justify-between gap-2">
-              <p className="font-semibold text-red-200">{d.title}</p>
+              <p className="font-semibold text-bad/80">{d.title}</p>
               <Button
                 type="button"
                 variant="outline"
@@ -370,16 +370,16 @@ function DefectList({ scenario }: { scenario: ScenarioRun }) {
             </div>
             <div className="mt-2 grid grid-cols-2 gap-3">
               <div>
-                <p className="font-medium text-slate-500">Expected</p>
-                <p className="text-slate-200">{d.expected}</p>
+                <p className="font-medium text-fg3">Expected</p>
+                <p className="text-fg">{d.expected}</p>
               </div>
               <div>
-                <p className="font-medium text-slate-500">Actual</p>
-                <p className="text-red-200">{d.actual}</p>
+                <p className="font-medium text-fg3">Actual</p>
+                <p className="text-bad/80">{d.actual}</p>
               </div>
             </div>
             {d.stepsToReproduce.length > 0 && (
-              <ol className="mt-2 list-decimal space-y-0.5 pl-4 text-slate-400">
+              <ol className="mt-2 list-decimal space-y-0.5 pl-4 text-fg2">
                 {d.stepsToReproduce.map((s, i) => (
                   <li key={i}>{s}</li>
                 ))}
@@ -395,7 +395,7 @@ function DefectList({ scenario }: { scenario: ScenarioRun }) {
 function TraceAccordion({ scenario }: { scenario: ScenarioRun }) {
   const [open, setOpen] = useState(false);
   return (
-    <section className="rounded-lg border border-slate-800">
+    <section className="rounded-lg border border-hair">
       <button
         onClick={() => setOpen((v) => !v)}
         className="flex w-full items-center justify-between px-3 py-2 text-sm font-semibold"
@@ -406,16 +406,16 @@ function TraceAccordion({ scenario }: { scenario: ScenarioRun }) {
         <ChevronDown className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
-        <div className="max-h-72 space-y-1 overflow-y-auto border-t border-slate-800 p-3 font-mono text-[11px]">
+        <div className="max-h-72 space-y-1 overflow-y-auto border-t border-hair p-3 font-mono text-[11px]">
           {scenario.trace.map((t, i) => (
             <div key={i} className="flex gap-2">
-              <span className="text-slate-600">#{t.step}</span>
-              <span className={t.ok ? "text-emerald-400" : "text-red-400"}>{t.tool}</span>
-              <span className="truncate text-slate-400">{t.summary}</span>
-              <span className="ml-auto shrink-0 text-slate-600">{t.latencyMs}ms</span>
+              <span className="text-fg3/80">#{t.step}</span>
+              <span className={t.ok ? "text-ok" : "text-bad"}>{t.tool}</span>
+              <span className="truncate text-fg2">{t.summary}</span>
+              <span className="ml-auto shrink-0 text-fg3/80">{t.latencyMs}ms</span>
             </div>
           ))}
-          {scenario.trace.length === 0 && <p className="text-slate-600">No tool calls recorded.</p>}
+          {scenario.trace.length === 0 && <p className="text-fg3/80">No tool calls recorded.</p>}
         </div>
       )}
     </section>

@@ -1,7 +1,50 @@
 import { useState } from "react";
 import { Brain, Eye, EyeOff, FileText, ListTodo, Play, RefreshCw, Square } from "lucide-react";
-import { stopRun, triggerPlan, triggerRun, type RunnerStatus, type SpecFileInfo } from "../api";
-import { Alert, Button, IconButton, Input, Label, Select, Tooltip } from "../ds";
+import { stopRun, triggerPlan, triggerRun, type BacklogScenario, type RunnerStatus, type SpecFileInfo } from "../api";
+import { Alert, Button, IconButton, Input, Label, Select, Tooltip, cx } from "../ds";
+
+/** Segmented two-option toggle used for Headless / Headed. */
+function Segmented({
+  options,
+  value,
+  onChange,
+  disabled,
+}: {
+  options: Array<{ id: string; label: string; icon: React.ReactNode }>;
+  value: string;
+  onChange: (id: string) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="Browser mode"
+      className="flex items-center gap-0.5 rounded-lg border border-hair2/80 bg-inset/70 p-0.5"
+    >
+      {options.map((opt) => {
+        const active = value === opt.id;
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            disabled={disabled}
+            onClick={() => onChange(opt.id)}
+            className={cx(
+              "flex items-center gap-1.5 rounded-md px-3 py-1 text-[12px] font-medium transition",
+              active
+                ? "bg-panelhigh text-fg shadow-sm shadow-black/20"
+                : "text-fg3 hover:text-fg",
+              disabled && "cursor-not-allowed opacity-40"
+            )}
+          >
+            {opt.icon}
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 export default function RunControls({
   status,
@@ -9,22 +52,34 @@ export default function RunControls({
   selectedSpec,
   onSelectSpec,
   onRefreshSpecs,
+  backlog = [],
 }: {
   status: RunnerStatus | null;
   specs: SpecFileInfo[];
   selectedSpec: string;
   onSelectSpec: (name: string) => void | Promise<void>;
   onRefreshSpecs: () => void;
+  backlog?: BacklogScenario[];
 }) {
   const [appUrl, setAppUrl] = useState(status?.appBaseUrl ?? "http://localhost:3000");
   const [headed, setHeaded] = useState(status?.headed ?? false);
-  const [think, setThink] = useState(status?.think ?? true);
+  const [think, setThink] = useState(status?.think ?? false);
   // Sync form state from server status during render (avoids cascading effect renders).
   const [syncedFrom, setSyncedFrom] = useState(status);
   if (status !== syncedFrom) {
     setSyncedFrom(status);
     if (status?.appBaseUrl) setAppUrl(status.appBaseUrl);
     if (status?.headed !== undefined) setHeaded(status.headed);
+  }
+  // null = "all scenarios"; otherwise explicit selection (unchecked ids are skipped)
+  const [selected, setSelected] = useState<Set<string> | null>(null);
+  const allIds = backlog.map((b) => b.scenarioId);
+  const effective = new Set(selected ? allIds.filter((id) => selected.has(id)) : allIds);
+  function toggle(id: string) {
+    const next = new Set(effective);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setSelected(next);
   }
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -57,6 +112,10 @@ export default function RunControls({
 
   async function onRun() {
     if (busy || pending) return;
+    if (backlog.length && effective.size === 0) {
+      setError("Select at least one scenario to run.");
+      return;
+    }
     setError(null);
     setPending(true);
     try {
@@ -65,6 +124,7 @@ export default function RunControls({
         appBaseUrl: appUrl.trim(),
         specFile: selectedSpec || undefined,
         think,
+        scenarioIds: backlog.length ? [...effective] : undefined,
       });
       if (res.error) setError(res.error);
     } catch (err) {
@@ -85,12 +145,12 @@ export default function RunControls({
   const displayError = error || status?.lastError;
 
   return (
-    <div className="border-b border-slate-800 bg-slate-900/40 px-4 py-2.5 sm:px-6">
-      <div className="flex w-full flex-wrap items-center gap-3">
+    <div className="border-b border-hair bg-panel/50 backdrop-blur-sm">
+      <div className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center gap-3 px-4 py-2.5 sm:px-6">
         {/* Spec combo box */}
         <div className="flex items-center gap-1.5">
           <Label htmlFor="active-spec-file">
-            <FileText className="mr-1 inline h-3.5 w-3.5 text-indigo-400" />
+            <FileText className="mr-1 inline h-3.5 w-3.5 text-brand" />
             Spec
           </Label>
           <Select
@@ -130,21 +190,15 @@ export default function RunControls({
           />
         </div>
 
-        <Button
-          type="button"
-          variant={headed ? "outline" : "ghost"}
-          onClick={() => setHeaded((v) => !v)}
+        <Segmented
+          options={[
+            { id: "headless", label: "Headless", icon: <EyeOff className="h-3.5 w-3.5" /> },
+            { id: "headed", label: "Headed", icon: <Eye className="h-3.5 w-3.5" /> },
+          ]}
+          value={headed ? "headed" : "headless"}
+          onChange={(id) => setHeaded(id === "headed")}
           disabled={busy}
-          title={headed ? "Visible Chromium window + dashboard preview" : "Headless Chromium + dashboard preview"}
-          className={
-            headed
-              ? "border-amber-500/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25"
-              : "border border-slate-700 bg-slate-800/70 text-slate-300 hover:bg-slate-800"
-          }
-        >
-          {headed ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-          {headed ? "Headed window" : "Headless"}
-        </Button>
+        />
 
         <Button
           type="button"
@@ -158,8 +212,8 @@ export default function RunControls({
           }
           className={
             think
-              ? "border-violet-500/50 bg-violet-500/15 text-violet-200 hover:bg-violet-500/25"
-              : "border border-slate-700 bg-slate-800/70 text-slate-400 hover:bg-slate-800"
+              ? "border-magic/40 bg-magic/10 text-magic hover:bg-magic/20"
+              : "border-hair2 bg-panelhigh/60 text-fg3 hover:bg-panelhigh"
           }
         >
           <Brain className="h-3.5 w-3.5" />
@@ -180,7 +234,7 @@ export default function RunControls({
             aria-describedby="plan-tooltip"
             title="Stage A: Generate UAT scenarios from the selected spec and personas"
           >
-            {!planning && <ListTodo className="h-3.5 w-3.5 text-sky-400" />}
+            {!planning && <ListTodo className="h-3.5 w-3.5 text-info" />}
             {planning ? "Planning…" : "Plan"}
           </Button>
         </Tooltip>
@@ -203,23 +257,51 @@ export default function RunControls({
             </Button>
           </Tooltip>
         ) : (
-          <Tooltip
-            id="run-uat-tooltip"
-            heading="Stage B — Execute Browser Tests"
-            description="Launches an isolated Playwright browser for each backlog scenario (planning first if empty), tests the Target App URL step by step, streams live screenshots, and records verdicts and failure videos."
-          >
+          <div className="group relative">
             <Button
               type="button"
               onClick={onRun}
-              disabled={busy || pending}
+              disabled={busy || pending || (backlog.length > 0 && effective.size === 0)}
               loading={pending}
-              aria-describedby="run-uat-tooltip"
-              title="Stage B: Run isolated Playwright UAT scenarios against Target App"
+              aria-haspopup="listbox"
+              title="Run NRT: execute the checked scenarios (hover to choose)"
             >
               {!pending && <Play className="h-3.5 w-3.5 fill-current" />}
-              Run UAT
+              Run NRT{backlog.length ? ` (${effective.size}/${backlog.length})` : ""}
             </Button>
-          </Tooltip>
+            {backlog.length > 0 && !busy && (
+              <div className="invisible absolute right-0 top-full z-50 w-[26rem] pt-2 opacity-0 transition group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
+                <div className="glass rounded-xl border border-hair2 bg-raised p-2 shadow-2xl">
+                  <div className="mb-1 flex items-center justify-between px-1 text-xs text-fg2">
+                    <span>Scenarios to run ({effective.size}/{backlog.length})</span>
+                    <span className="flex gap-2">
+                      <button type="button" className="text-info hover:underline" onClick={() => setSelected(null)}>all</button>
+                      <button type="button" className="text-info hover:underline" onClick={() => setSelected(new Set())}>none</button>
+                    </span>
+                  </div>
+                  <ul className="max-h-72 overflow-y-auto" role="listbox" aria-multiselectable="true">
+                    {backlog.map((b) => (
+                      <li key={b.scenarioId}>
+                        <label className="flex cursor-pointer items-start gap-2 rounded px-1 py-1 text-xs hover:bg-panelhigh/70">
+                          <input
+                            type="checkbox"
+                            className="mt-0.5 accent-[var(--brand)]"
+                            checked={effective.has(b.scenarioId)}
+                            onChange={() => toggle(b.scenarioId)}
+                          />
+                          <span>
+                            <span className="font-mono text-fg3">{b.scenarioId}</span>{" "}
+                            <span className="text-fg">{b.title}</span>
+                            <span className="ml-1 text-fg3">· {b.persona}</span>
+                          </span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
+          </div>
         )}
 
         {displayError && (

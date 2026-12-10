@@ -1,12 +1,105 @@
 @import "tailwindcss";
 
 /* ------------------------------------------------------------------ */
-/* Base                                                                */
+/* Design tokens — "PO Agent cockpit" (designed with Stitch)           */
+/* Dark is the default; `.theme-light` on <html> swaps every token,    */
+/* so components never need dark: variants.                            */
 /* ------------------------------------------------------------------ */
 
 :root {
   color-scheme: dark;
+
+  /* Surfaces */
+  --canvas: #0b0e14; /* deepest background */
+  --panel: #191c22; /* card / panel */
+  --raised: #1d2026; /* panel header strips */
+  --panelhigh: #272a31; /* chips, raised controls */
+  --inset: #0d1017; /* consoles, code wells */
+
+  /* Hairline borders */
+  --hair: rgba(255, 255, 255, 0.07);
+  --hair2: rgba(255, 255, 255, 0.14);
+
+  /* Text */
+  --fg: #e1e2eb;
+  --fg2: #a2a5b8;
+  --fg3: #71748a;
+
+  /* Accents (semantic) */
+  --brand: #8b8dff;
+  --brandstrong: #5f61e8;
+  --ok: #4edea3;
+  --warn: #ffc46b;
+  --orange: #ffa657;
+  --bad: #ff8f88;
+  --info: #7dd3fc;
+  --magic: #c9b6ff;
+
+  /* Ambient glow colors (used by body glows) */
+  --glow-a: rgba(129, 132, 255, 0.09);
+  --glow-b: rgba(87, 27, 193, 0.1);
+  --glow-c: rgba(14, 165, 233, 0.06);
 }
+
+.theme-light {
+  color-scheme: light;
+
+  --canvas: #f4f5f8;
+  --panel: #ffffff;
+  --raised: #fbfcfe;
+  --panelhigh: #eef0f5;
+  --inset: #f8f9fc;
+
+  --hair: rgba(15, 23, 42, 0.09);
+  --hair2: rgba(15, 23, 42, 0.17);
+
+  --fg: #171e2e;
+  --fg2: #566074;
+  --fg3: #8b94a7;
+
+  --brand: #4f46e5;
+  --brandstrong: #4338ca;
+  --ok: #059669;
+  --warn: #b45309;
+  --orange: #ea580c;
+  --bad: #dc2626;
+  --info: #0369a1;
+  --magic: #7c3aed;
+
+  --glow-a: rgba(79, 70, 229, 0.06);
+  --glow-b: rgba(124, 58, 237, 0.05);
+  --glow-c: rgba(3, 105, 161, 0.04);
+}
+
+/* Expose tokens as Tailwind utilities (bg-panel, text-fg2, border-hair, …).
+   `inline` makes utilities resolve the runtime var, so .theme-light works. */
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
+  --color-panelhigh: var(--panelhigh);
+  --color-inset: var(--inset);
+  --color-hair: var(--hair);
+  --color-hair2: var(--hair2);
+  --color-fg: var(--fg);
+  --color-fg2: var(--fg2);
+  --color-fg3: var(--fg3);
+  --color-brand: var(--brand);
+  --color-brandstrong: var(--brandstrong);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-orange: var(--orange);
+  --color-bad: var(--bad);
+  --color-info: var(--info);
+  --color-magic: var(--magic);
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", monospace;
+}
+
+/* ------------------------------------------------------------------ */
+/* Base                                                                */
+/* ------------------------------------------------------------------ */
 
 html,
 body,
@@ -15,34 +108,73 @@ body,
 }
 
 body {
-  @apply bg-slate-950 text-slate-200 antialiased;
-  background-image:
-    radial-gradient(60rem 40rem at 110% -10%, rgb(79 70 229 / 0.08), transparent 60%),
-    radial-gradient(50rem 32rem at -10% 0%, rgb(14 165 233 / 0.06), transparent 60%);
+  @apply bg-canvas font-sans text-fg antialiased;
   background-attachment: fixed;
 }
 
-::selection {
-  @apply bg-indigo-500/40 text-white;
+/* Ambient corner glows (from the Stitch "cockpit" design) */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  border-radius: 9999px;
+  pointer-events: none;
+  filter: blur(80px);
+}
+body::before {
+  top: -10rem;
+  left: -6rem;
+  width: 28rem;
+  height: 28rem;
+  background: var(--glow-a);
+}
+body::after {
+  top: 22%;
+  right: -10rem;
+  width: 30rem;
+  height: 30rem;
+  background: var(--glow-b);
 }
 
-/* Consistent thin scrollbars across dark panels */
+::selection {
+  background: color-mix(in srgb, var(--brand) 40%, transparent);
+  color: #fff;
+}
+.theme-light ::selection {
+  color: #fff;
+}
+
+/* Consistent thin scrollbars across panels */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgb(51 65 85) transparent;
+  scrollbar-color: color-mix(in srgb, var(--fg) 18%, transparent) transparent;
 }
 *::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 *::-webkit-scrollbar-track {
   background: transparent;
 }
 *::-webkit-scrollbar-thumb {
-  @apply rounded-full bg-slate-700;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--fg) 16%, transparent);
 }
 *::-webkit-scrollbar-thumb:hover {
-  @apply bg-slate-600;
+  background: color-mix(in srgb, var(--fg) 28%, transparent);
+}
+
+/* Glass panel highlight — matches the Stitch glassmorphic card spec */
+.glass {
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.05),
+    0 8px 24px -12px rgba(0, 0, 0, 0.45);
+}
+.theme-light .glass {
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.8),
+    0 8px 24px -16px rgba(15, 23, 42, 0.14);
 }
 
 /* Reduced motion respect */

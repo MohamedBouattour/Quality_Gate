@@ -62,11 +62,11 @@ const STATUS_META: Record<ScenarioStatus, { tone: BadgeTone; icon: React.ReactNo
 };
 
 function cardAccentBorder(run: ScenarioRun): string {
-  if (run.status === "PASSED") return "border-l-emerald-500/70";
+  if (run.status === "PASSED") return "border-l-ok";
   if (run.status === "FAILED") {
-    return run.severity === "CRITICAL" ? "border-l-red-500" : "border-l-orange-500/80";
+    return run.severity === "CRITICAL" ? "border-l-bad" : "border-l-orange";
   }
-  return "border-l-amber-500/80";
+  return "border-l-warn";
 }
 
 /* ------------------------------------------------------------------ */
@@ -96,7 +96,7 @@ function TicketControlsRow({
           type="button"
           disabled={isBusy}
           onClick={() => onMove(ticket, "IN_PROGRESS")}
-          className="rounded border border-sky-500/40 bg-sky-500/10 px-2 py-0.5 text-[10px] font-medium text-sky-200 transition hover:bg-sky-500/20 disabled:opacity-40"
+          className="rounded-md border border-info/30 bg-info/10 px-2 py-0.5 text-[10px] font-medium text-info transition hover:bg-info/20 disabled:opacity-40"
         >
           {ticket.status === "DONE" ? "Reopen" : "Start"}
         </button>
@@ -106,7 +106,7 @@ function TicketControlsRow({
           type="button"
           disabled={isBusy}
           onClick={() => onMove(ticket, "DONE")}
-          className="rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-200 transition hover:bg-emerald-500/20 disabled:opacity-40"
+          className="rounded-md border border-ok/30 bg-ok/10 px-2 py-0.5 text-[10px] font-medium text-ok transition hover:bg-ok/20 disabled:opacity-40"
         >
           Done
         </button>
@@ -116,7 +116,7 @@ function TicketControlsRow({
           type="button"
           disabled={isBusy}
           onClick={() => onMove(ticket, "TODO")}
-          className="rounded border border-slate-700 px-2 py-0.5 text-[10px] text-slate-300 transition hover:bg-slate-800 disabled:opacity-40"
+          className="rounded-md border border-hair2 px-2 py-0.5 text-[10px] text-fg2 transition hover:bg-panelhigh disabled:opacity-40"
         >
           To Do
         </button>
@@ -124,9 +124,9 @@ function TicketControlsRow({
       <button
         type="button"
         onClick={() => onCopy(ticket)}
-        className="ml-auto inline-flex items-center gap-1 rounded border border-slate-700 px-2 py-0.5 text-[10px] text-slate-300 transition hover:bg-slate-800"
+        className="ml-auto inline-flex items-center gap-1 rounded-md border border-hair2 px-2 py-0.5 text-[10px] text-fg2 transition hover:bg-panelhigh"
       >
-        {isCopied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+        {isCopied ? <Check className="h-3 w-3 text-ok" /> : <Copy className="h-3 w-3" />}
         {isCopied ? "Copied" : "Copy"}
       </button>
     </div>
@@ -144,7 +144,7 @@ function AcBar({ run }: { run: ScenarioRun }) {
   const pct = (done / total) * 100;
   return (
     <div>
-      <div className="mb-1 flex justify-between text-[10px] text-slate-400">
+      <div className="mb-1 flex justify-between text-[10px] text-fg3">
         <span>AC progress</span>
         <span className="font-mono">
           {done}/{results.length || 0}
@@ -161,7 +161,7 @@ function AcBar({ run }: { run: ScenarioRun }) {
 
 function RunningPill() {
   return (
-    <span className="flex items-center gap-1 text-[10px] text-sky-300">
+    <span className="flex items-center gap-1 text-[10px] text-info">
       <CircleDot className="h-3 w-3 animate-pulse" /> running
     </span>
   );
@@ -191,21 +191,21 @@ function ScenarioCard({
   return (
     <article
       className={cx(
-        "overflow-hidden rounded-lg border border-slate-800 border-l-2 bg-slate-900/90 transition",
+        "overflow-hidden rounded-lg border border-hair border-l-2 bg-raised/80 transition duration-150",
         cardAccentBorder(run),
-        "hover:border-indigo-500/60 hover:shadow-md hover:shadow-indigo-950/30"
+        "hover:-translate-y-px hover:border-hair2 hover:border-l-brand hover:shadow-lg hover:shadow-black/25"
       )}
     >
       <button
         type="button"
         onClick={onSelect}
-        className="block w-full p-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-400/80"
+        className="block w-full p-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/70"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate font-mono text-[10px] text-slate-400">{run.scenarioId}</span>
+            <span className="truncate font-mono text-[10px] font-medium text-fg3">{run.scenarioId}</span>
             {run.epic && (
-              <span className="truncate rounded bg-slate-800/80 px-1.5 py-0.5 text-[10px] text-slate-400">
+              <span className="truncate rounded bg-panelhigh/80 px-1.5 py-0.5 text-[10px] text-fg3">
                 {run.epic}
               </span>
             )}
@@ -224,12 +224,12 @@ function ScenarioCard({
           </div>
         </div>
 
-        <p className="mt-1.5 line-clamp-2 text-sm font-semibold leading-snug text-slate-100">
+        <p className="mt-1.5 line-clamp-2 text-sm font-semibold leading-snug text-fg">
           {run.title}
         </p>
 
         {run.summary && (
-          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-400">{run.summary}</p>
+          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-fg2">{run.summary}</p>
         )}
 
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
@@ -241,7 +241,7 @@ function ScenarioCard({
             {status.icon} {run.status}
           </Badge>
           {run.defects.length > 0 && (
-            <span className="flex items-center gap-1 text-[10px] text-red-400">
+            <span className="flex items-center gap-1 text-[10px] text-bad">
               <Bug className="h-3 w-3" /> {run.defects.length}
             </span>
           )}
@@ -254,17 +254,17 @@ function ScenarioCard({
       </button>
 
       {linkedTickets.length > 0 && (
-        <div className="space-y-2 border-t border-slate-800/80 bg-slate-950/50 px-3.5 py-2.5">
+        <div className="space-y-2 border-t border-hair bg-inset/60 px-3.5 py-2.5">
           {linkedTickets.map((t) => {
             const stMeta = TICKET_STATUS_META[t.status];
             return (
               <div key={t.id} className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-mono text-[10px] text-slate-400">{t.id}</span>
+                  <span className="font-mono text-[10px] text-fg3">{t.id}</span>
                   <Badge tone={TICKET_TYPE_TONE[t.type]}>{t.type}</Badge>
                   <Badge tone={stMeta.tone}>{stMeta.label}</Badge>
                   {linkedTickets.length > 1 && (
-                    <span className="min-w-0 flex-1 truncate text-[11px] text-slate-300">
+                    <span className="min-w-0 flex-1 truncate text-[11px] text-fg2">
                       {t.title}
                     </span>
                   )}
@@ -295,19 +295,19 @@ function QueuedCard({
   return (
     <div
       className={cx(
-        "rounded-lg border border-dashed border-slate-800 bg-slate-900/50 p-3.5 transition hover:border-slate-700",
-        running && "border-solid border-sky-500/60 bg-sky-950/15 ring-1 ring-sky-500/30"
+        "rounded-lg border border-dashed border-hair2/70 bg-raised/50 p-3.5 transition hover:border-hair2",
+        running && "border-solid border-info/50 bg-info/5 ring-1 ring-info/30"
       )}
     >
       <div className="flex items-center gap-1.5">
-        <span className="font-mono text-[10px] text-slate-400">{scenario.scenarioId}</span>
+        <span className="font-mono text-[10px] text-fg3">{scenario.scenarioId}</span>
         {scenario.epic && (
-          <span className="truncate rounded bg-slate-800/80 px-1.5 py-0.5 text-[10px] text-slate-400">
+          <span className="truncate rounded bg-panelhigh/80 px-1.5 py-0.5 text-[10px] text-fg3">
             {scenario.epic}
           </span>
         )}
       </div>
-      <p className="mt-1.5 text-sm font-medium leading-snug text-slate-200">{scenario.title}</p>
+      <p className="mt-1.5 text-sm font-medium leading-snug text-fg">{scenario.title}</p>
       <div className="mt-2.5 flex items-center gap-2">
         <Badge tone="neutral">
           <User className="h-3 w-3" /> {scenario.persona}
@@ -333,26 +333,26 @@ const COLUMN_META: Record<
 > = {
   queued: {
     title: "In Testing / Queued",
-    accent: "border-t-sky-500",
-    iconColor: "text-sky-400",
+    accent: "border-t-info",
+    iconColor: "text-info",
     icon: <CircleDot className="h-3.5 w-3.5" />,
   },
   failed: {
     title: "Failed — Needs Dev Fix",
-    accent: "border-t-red-500",
-    iconColor: "text-red-400",
+    accent: "border-t-bad",
+    iconColor: "text-bad",
     icon: <XCircle className="h-3.5 w-3.5" />,
   },
   blocked: {
     title: "Blocked / Spec Ambiguous",
-    accent: "border-t-amber-500",
-    iconColor: "text-amber-400",
+    accent: "border-t-warn",
+    iconColor: "text-warn",
     icon: <ShieldAlert className="h-3.5 w-3.5" />,
   },
   accepted: {
     title: "PO Accepted",
-    accent: "border-t-emerald-500",
-    iconColor: "text-emerald-400",
+    accent: "border-t-ok",
+    iconColor: "text-ok",
     icon: <CheckCircle2 className="h-3.5 w-3.5" />,
   },
 };
@@ -393,7 +393,7 @@ function Column({
     <section
       {...dnd.itemProps(id)}
       className={cx(
-        "flex min-h-36 flex-col rounded-xl border border-slate-800/90 border-t-4 bg-slate-900/40 p-3 shadow-lg shadow-slate-950/20",
+        "glass flex min-h-36 flex-col rounded-xl border border-hair border-t-2 bg-panel/60 p-3 backdrop-blur-sm",
         isFullscreen && "min-h-0",
         accent,
         dnd.isDragging(id) && "opacity-40",
@@ -403,7 +403,7 @@ function Column({
       <header className="mb-3 flex shrink-0 items-center gap-1.5 px-1">
         <DragHandle handleProps={handleProps(id)} label={`Move "${title}" column`} />
         <span className={iconColor}>{icon}</span>
-        <h2 className="min-w-0 flex-1 truncate text-xs font-semibold uppercase tracking-wider text-slate-300">
+        <h2 className="min-w-0 flex-1 truncate text-xs font-semibold uppercase tracking-wider text-fg2">
           {title}
         </h2>
         <Badge tone="plain">{count}</Badge>
@@ -418,11 +418,11 @@ function Column({
         {isEmpty &&
           (hasActiveFilter && unfilteredCount > 0 ? (
             <div className="flex flex-col items-center gap-2 px-4 py-6 text-center">
-              <p className="text-xs font-medium text-slate-400">No matching scenarios</p>
+              <p className="text-xs font-medium text-fg2">No matching scenarios</p>
               <button
                 type="button"
                 onClick={onResetFilters}
-                className="rounded-md border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:bg-slate-700"
+                className="rounded-md border border-hair2 bg-panelhigh/70 px-2.5 py-1 text-[11px] font-medium text-fg transition hover:bg-panelhigh"
               >
                 Reset filters
               </button>
@@ -665,8 +665,8 @@ export default function Board({
     <section
       className={cx(
         isFullscreen
-          ? "fixed inset-0 z-40 flex flex-col bg-slate-950/95 p-4 backdrop-blur-md sm:p-6"
-          : "w-full rounded-xl border border-slate-800/90 bg-slate-900/25 p-4 shadow-xl shadow-slate-950/30"
+          ? "fixed inset-0 z-40 flex flex-col bg-canvas/95 p-4 backdrop-blur-md sm:p-6"
+          : "glass w-full rounded-xl border border-hair bg-panel/40 p-4 backdrop-blur-sm"
       )}
     >
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -674,8 +674,8 @@ export default function Board({
           {handleProps && !isFullscreen && (
             <DragHandle handleProps={handleProps("board")} label="Move QA board panel" />
           )}
-          <KanbanSquare className="h-4 w-4 text-indigo-400" />
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+          <KanbanSquare className="h-4 w-4 text-brand" />
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-fg2">
             Sprint QA Board
           </h2>
           <Badge tone="plain">{scenarios.length + allQueued.length} scenarios</Badge>
@@ -689,28 +689,28 @@ export default function Board({
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[190px] sm:w-60">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-fg3" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search scenarios, epics, tickets…"
               aria-label="Filter scenarios"
-              className="w-full rounded-lg border border-slate-700/80 bg-slate-950/70 py-1.5 pl-8 pr-7 text-xs text-slate-200 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500/60"
+              className="w-full rounded-lg border border-hair2/80 bg-inset/80 py-1.5 pl-8 pr-7 text-xs text-fg placeholder:text-fg3 focus:border-brand/70 focus:outline-none focus:ring-1 focus:ring-brand/50"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
                 aria-label="Clear scenario filter"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-fg3 hover:text-fg"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950/60 p-0.5">
+          <div className="flex items-center gap-1 rounded-lg border border-hair bg-inset/60 p-0.5">
             {quickTabs.map((tab) => {
               const active = quickFilter === tab.id;
               return (
@@ -721,8 +721,8 @@ export default function Board({
                   className={cx(
                     "rounded-md px-2.5 py-1 text-[11px] font-medium transition",
                     active
-                      ? "bg-indigo-500/20 text-indigo-200 ring-1 ring-inset ring-indigo-500/40"
-                      : "text-slate-400 hover:bg-slate-800/70 hover:text-slate-200"
+                      ? "bg-brand/15 text-brand ring-1 ring-inset ring-brand/40"
+                      : "text-fg3 hover:bg-panelhigh/70 hover:text-fg"
                   )}
                 >
                   {tab.label}
@@ -799,36 +799,36 @@ export default function Board({
       </div>
 
       {unlinkedTickets.length > 0 && (
-        <div className="mt-4 shrink-0 rounded-lg border border-slate-800 bg-slate-950/50">
+        <div className="mt-4 shrink-0 rounded-lg border border-hair bg-inset/50">
           <button
             type="button"
             onClick={() => setShowLegacyTickets((v) => !v)}
-            className="flex w-full items-center justify-between px-3 py-2 text-xs font-medium text-slate-300 hover:bg-slate-900/60"
+            className="flex w-full items-center justify-between px-3 py-2 text-xs font-medium text-fg2 hover:bg-panelhigh/50"
           >
             <span className="flex items-center gap-2">
-              <TicketIcon className="h-3.5 w-3.5 text-slate-400" />
+              <TicketIcon className="h-3.5 w-3.5 text-fg3" />
               Previous run tickets ({unlinkedTickets.length})
             </span>
             <ChevronDown
-              className={cx("h-3.5 w-3.5 text-slate-500 transition", showLegacyTickets && "rotate-180")}
+              className={cx("h-3.5 w-3.5 text-fg3 transition", showLegacyTickets && "rotate-180")}
             />
           </button>
           {showLegacyTickets && (
-            <div className="grid grid-cols-1 gap-2 border-t border-slate-800 p-3 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 border-t border-hair p-3 md:grid-cols-2 xl:grid-cols-3">
               {unlinkedTickets.map((t) => {
                 const stMeta = TICKET_STATUS_META[t.status];
                 return (
                   <div
                     key={t.id}
-                    className="space-y-2 rounded-lg border border-slate-800 bg-slate-900/80 p-3 text-xs"
+                    className="space-y-2 rounded-lg border border-hair bg-raised/80 p-3 text-xs"
                   >
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-mono text-[10px] text-slate-400">{t.id}</span>
+                      <span className="font-mono text-[10px] text-fg3">{t.id}</span>
                       <Badge tone={TICKET_TYPE_TONE[t.type]}>{t.type}</Badge>
                       <Badge tone={SEVERITY_TONE[t.severity]}>{t.severity}</Badge>
                       <Badge tone={stMeta.tone}>{stMeta.label}</Badge>
                     </div>
-                    <p className="font-medium text-slate-100">{t.title}</p>
+                    <p className="font-medium text-fg">{t.title}</p>
                     <TicketControlsRow
                       ticket={t}
                       busyId={busyId}

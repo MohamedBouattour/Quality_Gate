@@ -30,6 +30,12 @@ export interface ChatOptions {
   phase?: "plan" | "run";
   scenarioId?: string;
   step?: number;
+  /** JSON schema (or "json") forwarded as Ollama `format` => grammar-constrained output. */
+  format?: unknown;
+  /** Hard server-side bound on generated tokens (thinking + answer). */
+  numPredict?: number;
+  /** Per-call override of the thinking char cap. */
+  thinkingCharCap?: number;
 }
 
 function safeParse(raw: string): Record<string, unknown> {
@@ -88,8 +94,11 @@ export async function chat(
     options: {
       num_ctx: config.numCtx,
       temperature: 0.2,
+      num_predict: opts.numPredict ?? (opts.think ? config.numPredictThink : config.numPredict),
     },
+    keep_alive: "30m",
   };
+  if (opts.format) body.format = opts.format;
   if (tools?.length) body.tools = tools;
   if (typeof opts.think === "boolean") body.think = opts.think;
 
@@ -178,12 +187,15 @@ export async function chat(
         // Small models (e.g. qwen3.5:9b) can loop forever in thinking mode, emitting
         // tens of thousands of chars without a single tool call or verdict.
         // Fail fast instead of burning the full LLM_TIMEOUT_MS per step.
-        if (totalThinking > config.thinkingCharCap && !content && toolCalls.length === 0) {
+        // Enforced unconditionally: reasoning past the cap is wasted wall time even if
+        // content or a tool call eventually follows.
+        const cap = opts.thinkingCharCap ?? config.thinkingCharCap;
+        if (totalThinking > cap) {
           await flush(false);
           controller.abort();
           throw new Error(
             `Model stuck in a thinking loop: ${totalThinking} chars of thinking with no output ` +
-              `(cap ${config.thinkingCharCap}). Raise LLM_THINKING_CHAR_CAP or disable thinking.`
+              `(cap ${cap}). Raise LLM_THINKING_CHAR_CAP or disable thinking.`
           );
         }
       }
@@ -241,5 +253,28 @@ export async function assertModelAvailable(): Promise<void> {
       `Model "${wanted}" not found in Ollama (available: ${names.join(", ") || "none"}).\n` +
         `Install it with: ollama pull ${wanted}`
     );
+  }
+}
+
+
+/**
+ * chat() with the standard degradation policy: if the model falls into a thinking
+ * loop, retry once with thinking disabled instead of failing the caller.
+ */
+export async function chatSafe(
+  messages: ChatMessage[],
+  tools?: unknown[],
+  opts: ChatOptions = {}
+): Promise<ChatResponse> {
+  try {
+    return await chat(messages, tools, opts);
+  } catch (err) {
+    if (!/thinking loop/i.test((err as Error).message) || opts.think === false) throw err;
+    await emitEvent({
+      type: "log",
+      message: `LLM thinking loop (${opts.scenarioId ?? opts.phase ?? "call"}) — retrying without thinking…`,
+      at: new Date().toISOString(),
+    });
+    return chat(messages, tools, { ...opts, think: false });
   }
 }

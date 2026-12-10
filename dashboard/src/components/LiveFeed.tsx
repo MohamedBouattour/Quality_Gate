@@ -37,9 +37,9 @@ function classifyEvent(e: LiveEvent): EventMeta {
       isError: !ok,
       category: "tools",
       icon: ok ? (
-        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+        <CheckCircle2 className="h-3.5 w-3.5 text-ok" />
       ) : (
-        <AlertCircle className="h-3.5 w-3.5 text-red-400" />
+        <AlertCircle className="h-3.5 w-3.5 text-bad" />
       ),
     };
   }
@@ -49,7 +49,7 @@ function classifyEvent(e: LiveEvent): EventMeta {
       label: "scenario start",
       isError: false,
       category: "scenarios",
-      icon: <Play className="h-3.5 w-3.5 text-sky-400" />,
+      icon: <Play className="h-3.5 w-3.5 text-info" />,
     };
   }
   if (e.type === "scenario-end") {
@@ -59,7 +59,7 @@ function classifyEvent(e: LiveEvent): EventMeta {
       label: e.status ? e.status.toLowerCase() : "scenario end",
       isError: failed,
       category: "scenarios",
-      icon: <Flag className={cx("h-3.5 w-3.5", failed ? "text-red-400" : "text-violet-400")} />,
+      icon: <Flag className={cx("h-3.5 w-3.5", failed ? "text-bad" : "text-magic")} />,
     };
   }
   if (e.type === "error" || e.ok === false) {
@@ -68,7 +68,7 @@ function classifyEvent(e: LiveEvent): EventMeta {
       label: e.type || "error",
       isError: true,
       category: "other",
-      icon: <AlertCircle className="h-3.5 w-3.5 text-red-400" />,
+      icon: <AlertCircle className="h-3.5 w-3.5 text-bad" />,
     };
   }
   return {
@@ -76,7 +76,7 @@ function classifyEvent(e: LiveEvent): EventMeta {
     label: e.type,
     isError: false,
     category: "other",
-    icon: <Terminal className="h-3.5 w-3.5 text-sky-400" />,
+    icon: <Terminal className="h-3.5 w-3.5 text-info" />,
   };
 }
 
@@ -178,7 +178,7 @@ export default function LiveFeed({
         <Radio
           className={cx(
             "h-3.5 w-3.5",
-            isLive && !paused ? "animate-pulse text-emerald-400" : "text-sky-400"
+            isLive && !paused ? "animate-pulse text-ok" : "text-info"
           )}
         />
       }
@@ -197,7 +197,7 @@ export default function LiveFeed({
             <IconButton
               label={paused ? "Resume live stream" : "Pause live stream"}
               onClick={togglePause}
-              className={cx(paused && "bg-amber-500/15 text-amber-300 hover:bg-amber-500/25")}
+              className={cx(paused && "bg-warn/10 text-warn hover:bg-warn/20")}
             >
               {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
             </IconButton>
@@ -221,7 +221,7 @@ export default function LiveFeed({
     >
       {/* Filter & search bar */}
       {sourceEvents.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-800/80 bg-slate-950/40 px-3 py-2">
+        <div className="flex flex-wrap items-center gap-2 border-b border-hair bg-inset/40 px-3 py-2">
           <div className="flex items-center gap-1">
             {filterTabs.map((tab) => {
               const active = filter === tab.id;
@@ -234,16 +234,16 @@ export default function LiveFeed({
                     "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors",
                     active
                       ? tab.alert
-                        ? "bg-red-500/20 text-red-200 ring-1 ring-inset ring-red-500/40"
-                        : "bg-indigo-500/20 text-indigo-200 ring-1 ring-inset ring-indigo-500/40"
-                      : "text-slate-400 hover:bg-slate-800/80 hover:text-slate-200"
+                        ? "bg-bad/15 text-bad/80 ring-1 ring-inset ring-bad/40"
+                        : "bg-brand/15 text-brand ring-1 ring-inset ring-brand/40"
+                      : "text-fg2 hover:bg-panelhigh/80 hover:text-fg"
                   )}
                 >
                   {tab.label}
                   <span
                     className={cx(
                       "font-mono text-[10px]",
-                      active ? "opacity-90" : tab.alert ? "text-red-400" : "text-slate-500"
+                      active ? "opacity-90" : tab.alert ? "text-bad" : "text-fg3"
                     )}
                   >
                     {tab.count}
@@ -254,21 +254,21 @@ export default function LiveFeed({
           </div>
 
           <div className="relative ml-auto min-w-[120px] flex-1 sm:max-w-[180px]">
-            <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-500" />
+            <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-fg3" />
             <input
               type="text"
               value={query}
               onChange={(ev) => setQuery(ev.target.value)}
               placeholder="Filter events…"
               aria-label="Filter live activity events"
-              className="w-full rounded-md border border-slate-800 bg-slate-900/80 py-1 pl-6 pr-6 text-[11px] text-slate-200 placeholder:text-slate-500 focus:border-indigo-500/60 focus:outline-none"
+              className="w-full rounded-md border border-hair bg-raised/80 py-1 pl-6 pr-6 text-[11px] text-fg placeholder:text-fg3 focus:border-brand/60 focus:outline-none"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery("")}
                 aria-label="Clear search"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 text-fg3 hover:text-fg2"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -279,7 +279,7 @@ export default function LiveFeed({
 
       {/* Paused banner */}
       {paused && (
-        <div className="flex items-center justify-between border-b border-amber-500/20 bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-200">
+        <div className="flex items-center justify-between border-b border-warn/20 bg-warn/10 px-3 py-1.5 text-[11px] text-warn/90">
           <span>
             Stream paused
             {bufferedWhilePaused > 0 ? ` · +${bufferedWhilePaused} new event${bufferedWhilePaused === 1 ? "" : "s"}` : ""}
@@ -287,7 +287,7 @@ export default function LiveFeed({
           <button
             type="button"
             onClick={togglePause}
-            className="font-medium text-amber-300 underline decoration-amber-400/50 underline-offset-2 hover:text-amber-100"
+            className="font-medium text-warn underline decoration-amber-400/50 underline-offset-2 hover:text-warn"
           >
             Resume
           </button>
@@ -295,7 +295,7 @@ export default function LiveFeed({
       )}
 
       {/* Event list */}
-      <div className="max-h-[420px] divide-y divide-slate-800/60 overflow-y-auto">
+      <div className="max-h-[420px] divide-y divide-hair overflow-y-auto">
         {filtered.map(({ e, idx, meta }) => {
           const rowKey = `${e.at}-${idx}`;
           const isExpanded = expandedKey === rowKey;
@@ -308,8 +308,8 @@ export default function LiveFeed({
               className={cx(
                 "group transition-colors",
                 meta.isError
-                  ? "bg-red-950/15 hover:bg-red-950/25"
-                  : "hover:bg-slate-800/35"
+                  ? "bg-bad/10 hover:bg-bad/15"
+                  : "hover:bg-panelhigh/40"
               )}
             >
               <button
@@ -326,28 +326,28 @@ export default function LiveFeed({
                       {meta.label}
                     </Badge>
                     {e.scenarioId && (
-                      <span className="rounded bg-slate-800/90 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                      <span className="rounded bg-panelhigh/90 px-1.5 py-0.5 font-mono text-[10px] text-fg2">
                         {e.scenarioId}
                       </span>
                     )}
                     {e.step != null && (
-                      <span className="font-mono text-[10px] text-slate-500">#{e.step}</span>
+                      <span className="font-mono text-[10px] text-fg3">#{e.step}</span>
                     )}
                     {e.latencyMs != null && (
                       <span
                         className={cx(
                           "font-mono text-[10px]",
                           meta.isError
-                            ? "text-red-400"
+                            ? "text-bad"
                             : slow
-                              ? "text-amber-400"
-                              : "text-slate-500"
+                              ? "text-warn"
+                              : "text-fg3"
                         )}
                       >
                         {e.latencyMs}ms
                       </span>
                     )}
-                    <span className="ml-auto shrink-0 font-mono text-[10px] text-slate-500">
+                    <span className="ml-auto shrink-0 font-mono text-[10px] text-fg3">
                       {formatTime(e.at)}
                     </span>
                   </div>
@@ -358,7 +358,7 @@ export default function LiveFeed({
                       className={cx(
                         "mt-1 text-xs leading-relaxed",
                         !isExpanded && "line-clamp-2",
-                        meta.isError ? "text-red-200/90" : "text-slate-300"
+                        meta.isError ? "text-bad/90" : "text-fg2"
                       )}
                     >
                       {text}
@@ -366,7 +366,7 @@ export default function LiveFeed({
                   )}
                 </div>
 
-                <span className="mt-0.5 shrink-0 text-slate-600 transition-colors group-hover:text-slate-400">
+                <span className="mt-0.5 shrink-0 text-fg3/80 transition-colors group-hover:text-fg2">
                   {isExpanded ? (
                     <ChevronDown className="h-3.5 w-3.5" />
                   ) : (
@@ -377,32 +377,32 @@ export default function LiveFeed({
 
               {/* Expanded event details */}
               {isExpanded && (
-                <div className="border-t border-slate-800/60 bg-slate-950/60 px-3 py-2.5 pl-9 text-[11px]">
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-400">
+                <div className="border-t border-hair bg-inset/60 px-3 py-2.5 pl-9 text-[11px]">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-fg2">
                     <span>
-                      <strong className="font-medium text-slate-500">type:</strong>{" "}
-                      <code className="font-mono text-slate-300">{e.type}</code>
+                      <strong className="font-medium text-fg3">type:</strong>{" "}
+                      <code className="font-mono text-fg2">{e.type}</code>
                     </span>
                     {e.persona && (
                       <span>
-                        <strong className="font-medium text-slate-500">persona:</strong>{" "}
-                        <span className="text-slate-300">{e.persona}</span>
+                        <strong className="font-medium text-fg3">persona:</strong>{" "}
+                        <span className="text-fg2">{e.persona}</span>
                       </span>
                     )}
                     {e.severity && e.severity !== "NONE" && (
                       <span>
-                        <strong className="font-medium text-slate-500">severity:</strong>{" "}
-                        <span className="text-red-300">{e.severity}</span>
+                        <strong className="font-medium text-fg3">severity:</strong>{" "}
+                        <span className="text-bad">{e.severity}</span>
                       </span>
                     )}
                     <button
                       type="button"
                       onClick={() => copyEvent(rowKey, e)}
-                      className="ml-auto inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+                      className="ml-auto inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-fg2 hover:bg-panelhigh/80 hover:text-fg"
                     >
                       {copiedKey === rowKey ? (
                         <>
-                          <Check className="h-3 w-3 text-emerald-400" />
+                          <Check className="h-3 w-3 text-ok" />
                           Copied
                         </>
                       ) : (
@@ -414,7 +414,7 @@ export default function LiveFeed({
                     </button>
                   </div>
                   {e.pageUrl && (
-                    <p className="mt-1.5 truncate font-mono text-[10px] text-sky-400/90">
+                    <p className="mt-1.5 truncate font-mono text-[10px] text-info/90">
                       {e.pageUrl}
                     </p>
                   )}
@@ -436,14 +436,14 @@ export default function LiveFeed({
 
         {sourceEvents.length > 0 && filtered.length === 0 && (
           <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
-            <p className="text-xs text-slate-400">No events match the current filter.</p>
+            <p className="text-xs text-fg2">No events match the current filter.</p>
             <button
               type="button"
               onClick={() => {
                 setFilter("all");
                 setQuery("");
               }}
-              className="rounded-md bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-700"
+              className="rounded-md bg-panelhigh/80 px-2.5 py-1 text-[11px] font-medium text-fg hover:bg-panelhigh"
             >
               Reset filters
             </button>

@@ -18,24 +18,29 @@
     "build:cli": "tsc",
     "build": "npm run build:cli && npm run dashboard:build",
     "start": "node dist/index.js",
+    "auto": "tsx src/index.ts auto",
+    "discover": "tsx src/index.ts discover",
     "plan": "tsx src/index.ts plan",
     "run": "tsx src/index.ts run",
     "serve": "tsx src/server/index.ts",
     "dashboard": "npm --prefix dashboard run dev",
     "dashboard:build": "npm --prefix dashboard run build",
     "dashboard:build:watch": "npm --prefix dashboard run build:watch",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.0",
     "dotenv": "^16.4.5",
-    "express": "^4.19.2"
+    "express": "^4.19.2",
+    "playwright": "^1.65.2"
   },
   "devDependencies": {
     "@types/express": "^4.17.21",
     "@types/node": "^22.10.0",
     "tsx": "^4.19.2",
-    "typescript": "^5.6.3"
+    "typescript": "^5.6.3",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=20"

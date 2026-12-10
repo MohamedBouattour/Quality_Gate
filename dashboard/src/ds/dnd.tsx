@@ -140,7 +140,7 @@ export function DragHandle({
       title={label}
       {...handleProps}
       className={
-        "cursor-grab touch-none rounded-md p-1 text-slate-600 transition hover:bg-slate-800 hover:text-slate-300 active:cursor-grabbing " +
+        "cursor-grab touch-none rounded-md p-1 text-fg3/80 transition hover:bg-panelhigh/80 hover:text-fg2 active:cursor-grabbing " +
         (className ?? "")
       }
     >
@@ -150,4 +150,4 @@ export function DragHandle({
 }
 
 /** Visual ring applied to a drop target while a drag hovers it. */
-export const DROP_TARGET_RING = "rounded-xl outline outline-2 outline-offset-2 outline-indigo-500/70";
+export const DROP_TARGET_RING = "rounded-xl outline outline-2 outline-offset-2 outline-brand/70";

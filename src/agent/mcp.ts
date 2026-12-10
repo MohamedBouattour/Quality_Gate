@@ -26,17 +26,31 @@ export async function createPlaywrightMcp(opts?: { headed?: boolean }): Promise<
     ? ["/c", config.mcpCommand, ...baseArgs, ...outputArgs]
     : [...baseArgs, ...outputArgs];
 
-  const transport = new StdioClientTransport({ command, args });
-  const client = new Client({ name: "po-agent", version: "0.1.0" });
-
-  try {
+  const connect = async (): Promise<{ transport: StdioClientTransport; client: Client }> => {
+    const transport = new StdioClientTransport({ command, args });
+    const client = new Client({ name: "po-agent", version: "0.1.0" });
     await client.connect(transport);
+    return { transport, client };
+  };
+
+  // npx occasionally fails to spawn the MCP server under load
+  // ("Connection closed") — retry once after a short pause.
+  let transport: StdioClientTransport;
+  let client: Client;
+  try {
+    ({ transport, client } = await connect());
   } catch (err) {
-    throw new Error(
-      `Failed to start Playwright MCP (${config.mcpCommand} ${config.mcpArgs.join(" ")}).\n` +
-        `Make sure Node/npx is available and run once manually to warm the package cache.\n` +
-        `Underlying error: ${(err as Error).message}`
-    );
+    const first = (err as Error).message;
+    await new Promise((r) => setTimeout(r, 3_000));
+    try {
+      ({ transport, client } = await connect());
+    } catch (retryErr) {
+      throw new Error(
+        `Failed to start Playwright MCP (${config.mcpCommand} ${config.mcpArgs.join(" ")}).\n` +
+          `Make sure Node/npx is available and run once manually to warm the package cache.\n` +
+          `Underlying error: ${first} / retry: ${(retryErr as Error).message}`
+      );
+    }
   }
 
   const { tools } = await client.listTools();

@@ -1,6 +1,8 @@
 /**
  * Design-system atoms — the smallest reusable UI primitives.
  * Everything visual in the dashboard should compose from these.
+ * All colors come from CSS design tokens (see src/index.css) so a single
+ * `.theme-light` class on <html> re-skins the entire dashboard.
  */
 import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
@@ -23,7 +25,7 @@ export function StatusDot({ active, className }: { active: boolean; className?: 
       aria-hidden
       className={cx(
         "h-1.5 w-1.5 rounded-full",
-        active ? "animate-pulse bg-emerald-400" : "bg-slate-500",
+        active ? "animate-pulse bg-ok" : "bg-fg3",
         className
       )}
     />
@@ -39,15 +41,15 @@ export type BadgeTone =
   | "amber" | "orange" | "red" | "violet";
 
 const BADGE_TONES: Record<BadgeTone, string> = {
-  neutral: "border-slate-600/40 bg-slate-700/40 text-slate-300",
-  plain: "border-transparent bg-slate-800 text-slate-300",
-  brand: "border-indigo-500/40 bg-indigo-500/15 text-indigo-300",
-  sky: "border-sky-500/40 bg-sky-500/15 text-sky-300",
-  emerald: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
-  amber: "border-amber-500/40 bg-amber-500/15 text-amber-300",
-  orange: "border-orange-500/40 bg-orange-500/15 text-orange-300",
-  red: "border-red-500/40 bg-red-500/15 text-red-300",
-  violet: "border-violet-500/40 bg-violet-500/15 text-violet-300",
+  neutral: "border-hair2/60 bg-panelhigh/60 text-fg2",
+  plain: "border-transparent bg-panelhigh/80 text-fg2",
+  brand: "border-brand/30 bg-brand/10 text-brand",
+  sky: "border-info/30 bg-info/10 text-info",
+  emerald: "border-ok/30 bg-ok/10 text-ok",
+  amber: "border-warn/30 bg-warn/10 text-warn",
+  orange: "border-orange/30 bg-orange/10 text-orange",
+  red: "border-bad/30 bg-bad/10 text-bad",
+  violet: "border-magic/30 bg-magic/10 text-magic",
 };
 
 export function Badge({
@@ -62,7 +64,7 @@ export function Badge({
   return (
     <span
       className={cx(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded border px-1.5 py-0.5 text-[10px] font-medium leading-none",
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[10px] font-medium leading-none",
         BADGE_TONES[tone],
         className
       )}
@@ -81,14 +83,16 @@ export type ButtonSize = "sm" | "md";
 
 const BUTTON_BASE =
   "inline-flex select-none items-center justify-center gap-1.5 rounded-lg font-medium transition " +
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/80 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 " +
-  "disabled:cursor-not-allowed disabled:opacity-40";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/70 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas " +
+  "disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.98]";
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  primary: "bg-indigo-600 text-white shadow-sm shadow-indigo-950/40 hover:bg-indigo-500",
-  danger: "bg-red-600 text-white shadow-sm shadow-red-950/40 hover:bg-red-500",
-  outline: "border border-slate-700 bg-slate-800/70 text-slate-200 hover:bg-slate-800",
-  ghost: "text-slate-300 hover:bg-slate-800",
+  primary:
+    "bg-gradient-to-b from-brand to-brandstrong text-white shadow-sm shadow-black/30 hover:brightness-110",
+  danger:
+    "bg-bad/90 text-white shadow-sm shadow-black/30 hover:bg-bad",
+  outline: "border border-hair2 bg-panelhigh/60 text-fg hover:bg-panelhigh",
+  ghost: "text-fg2 hover:bg-panelhigh/70 hover:text-fg",
 };
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
@@ -138,9 +142,9 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       title={label}
       aria-label={label}
       className={cx(
-        "grid size-7 shrink-0 place-items-center rounded-lg border border-slate-700 bg-slate-800/70 text-slate-400 transition",
-        "hover:bg-slate-800 hover:text-slate-200",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/80",
+        "grid size-7 shrink-0 place-items-center rounded-lg border border-hair bg-panelhigh/50 text-fg3 transition",
+        "hover:border-hair2 hover:bg-panelhigh hover:text-fg",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/70",
         "disabled:cursor-not-allowed disabled:opacity-50",
         className
       )}
@@ -156,8 +160,8 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
 /* ------------------------------------------------------------------ */
 
 const FIELD_BASE =
-  "rounded-lg border border-slate-700 bg-slate-950/70 text-slate-200 transition " +
-  "focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500/60 " +
+  "rounded-lg border border-hair2/80 bg-inset/80 text-fg transition " +
+  "focus:border-brand/70 focus:outline-none focus:ring-1 focus:ring-brand/50 " +
   "disabled:cursor-not-allowed disabled:opacity-50";
 
 export function Label({ htmlFor, className, children }: { htmlFor?: string; className?: string; children: ReactNode }) {
@@ -165,7 +169,7 @@ export function Label({ htmlFor, className, children }: { htmlFor?: string; clas
     <label
       htmlFor={htmlFor}
       className={cx(
-        "shrink-0 text-[11px] font-medium uppercase tracking-wider text-slate-500",
+        "shrink-0 text-[11px] font-medium uppercase tracking-wider text-fg3",
         className
       )}
     >
@@ -179,7 +183,7 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
     return (
       <input
         ref={ref}
-        className={cx(FIELD_BASE, "placeholder:text-slate-600", className)}
+        className={cx(FIELD_BASE, "placeholder:text-fg3", className)}
         {...rest}
       />
     );
@@ -191,7 +195,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
     return (
       <select
         ref={ref}
-        className={cx(FIELD_BASE, "font-mono text-xs", className)}
+        className={cx(FIELD_BASE, "cursor-pointer font-mono text-xs", className)}
         {...rest}
       />
     );
@@ -203,7 +207,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
     return (
       <textarea
         ref={ref}
-        className={cx(FIELD_BASE, "placeholder:text-slate-600", className)}
+        className={cx(FIELD_BASE, "placeholder:text-fg3", className)}
         {...rest}
       />
     );
@@ -215,11 +219,11 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
 /* ------------------------------------------------------------------ */
 
 const BAR_TONES = {
-  emerald: "bg-emerald-400",
-  amber: "bg-amber-400",
-  red: "bg-red-500",
-  indigo: "bg-indigo-500",
-  violet: "bg-violet-500",
+  emerald: "bg-ok",
+  amber: "bg-warn",
+  red: "bg-bad",
+  indigo: "bg-brand",
+  violet: "bg-magic",
 } as const;
 
 export function ProgressBar({
@@ -240,7 +244,7 @@ export function ProgressBar({
       aria-valuenow={Math.round(pct)}
       aria-valuemin={0}
       aria-valuemax={100}
-      className={cx("w-full overflow-hidden rounded-full bg-slate-800", height, className)}
+      className={cx("w-full overflow-hidden rounded-full bg-panelhigh", height, className)}
     >
       <div
         className={cx("h-full rounded-full transition-all duration-300", BAR_TONES[tone])}
@@ -272,12 +276,12 @@ export function Tooltip({
         id={id}
         role="tooltip"
         className={cx(
-          "pointer-events-none invisible absolute right-0 top-full z-40 mt-2 w-64 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2",
-          "text-left text-[11px] leading-relaxed text-slate-300 opacity-0 shadow-xl transition duration-150",
+          "pointer-events-none invisible absolute right-0 top-full z-40 mt-2 w-64 rounded-lg border border-hair2 bg-raised px-3 py-2",
+          "text-left text-[11px] leading-relaxed text-fg2 opacity-0 shadow-xl transition duration-150",
           "group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
         )}
       >
-        <p className="mb-0.5 font-semibold text-slate-100">{heading}</p>
+        <p className="mb-0.5 font-semibold text-fg">{heading}</p>
         <p>{description}</p>
       </div>
     </div>
@@ -298,9 +302,9 @@ export function Alert({
   className?: string;
 }) {
   const tones = {
-    error: "border-red-900/50 bg-red-950/40 text-red-300",
-    warning: "border-amber-500/40 bg-amber-950/30 text-amber-200",
-    info: "border-sky-500/40 bg-sky-950/30 text-sky-200",
+    error: "border-bad/30 bg-bad/10 text-bad",
+    warning: "border-warn/30 bg-warn/10 text-warn",
+    info: "border-info/30 bg-info/10 text-info",
   } as const;
   const icons = { error: AlertTriangle, warning: AlertTriangle, info: CheckCircle2 } as const;
   const Icon = icons[tone];
@@ -316,7 +320,7 @@ export function Alert({
 }
 
 /* ------------------------------------------------------------------ */
-/* Stat (header metric)                                                */
+/* Stat — compact header metric chip (label + mono value)              */
 /* ------------------------------------------------------------------ */
 
 export function Stat({
@@ -326,32 +330,39 @@ export function Stat({
   tone = "neutral",
   className,
 }: {
-  icon: ReactNode;
+  icon?: ReactNode;
   label: string;
   value: string;
   tone?: BadgeTone;
   className?: string;
 }) {
+  const toneText: Record<BadgeTone, string> = {
+    neutral: "text-fg",
+    plain: "text-fg",
+    brand: "text-brand",
+    sky: "text-info",
+    emerald: "text-ok",
+    amber: "text-warn",
+    orange: "text-orange",
+    red: "text-bad",
+    violet: "text-magic",
+  };
   return (
     <div
       className={cx(
-        "flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/50 px-2.5 py-1.5 transition hover:border-slate-700 hover:bg-slate-900",
+        "flex items-center gap-2 rounded-lg border border-hair bg-panelhigh/50 px-2.5 py-1.5 transition",
+        "hover:border-hair2 hover:bg-panelhigh",
         className
       )}
     >
-      <span
-        className={cx(
-          "grid size-6 place-items-center rounded-md border",
-          BADGE_TONES[tone === "neutral" ? "plain" : tone]
-        )}
-      >
-        {icon}
-      </span>
-      <div className="min-w-0">
-        <p className="truncate text-[10px] uppercase tracking-wider text-slate-500">{label}</p>
-        <p className={cx("truncate text-sm font-semibold", tone === "red" ? "text-red-300" : "text-slate-100")}>
-          {value}
-        </p>
+      {icon && (
+        <span className={cx("grid size-6 place-items-center rounded-md border", BADGE_TONES[tone === "neutral" ? "plain" : tone])}>
+          {icon}
+        </span>
+      )}
+      <div className="min-w-0 leading-tight">
+        <p className="truncate text-[10px] uppercase tracking-wider text-fg3">{label}</p>
+        <p className={cx("truncate font-mono text-[13px] font-semibold", toneText[tone])}>{value}</p>
       </div>
     </div>
   );
@@ -374,15 +385,15 @@ export function EmptyState({
 }) {
   return (
     <div className={cx("flex flex-col items-center gap-1.5 px-4 py-6 text-center", className)}>
-      {icon && <span className="text-slate-700">{icon}</span>}
-      <p className="text-xs font-medium text-slate-500">{title}</p>
-      {hint && <p className="max-w-xs text-[11px] leading-relaxed text-slate-600">{hint}</p>}
+      {icon && <span className="text-fg3/50">{icon}</span>}
+      <p className="text-xs font-medium text-fg2">{title}</p>
+      {hint && <p className="max-w-xs text-[11px] leading-relaxed text-fg3">{hint}</p>}
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/* Panel — shared card shell with header                               */
+/* Panel — shared glass card shell with header                         */
 /* ------------------------------------------------------------------ */
 
 export function Panel({
@@ -405,16 +416,16 @@ export function Panel({
   return (
     <section
       className={cx(
-        "overflow-hidden rounded-xl border border-slate-800 bg-slate-900/30 shadow-lg shadow-slate-950/20",
+        "glass overflow-hidden rounded-xl border border-hair bg-panel/70 backdrop-blur-sm",
         className
       )}
     >
       {title && (
-        <header className="flex items-center gap-2 border-b border-slate-800 bg-slate-900/70 px-3 py-2">
+        <header className="flex items-center gap-2 border-b border-hair bg-raised/60 px-3 py-2">
           {headerLeft}
-          {icon && <span className="text-indigo-400">{icon}</span>}
+          {icon && <span className="text-brand">{icon}</span>}
           {title && (
-            <h2 className="truncate text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <h2 className="truncate text-xs font-semibold uppercase tracking-wider text-fg2">
               {title}
             </h2>
           )}

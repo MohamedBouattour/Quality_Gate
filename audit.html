@@ -20,107 +20,67 @@ code{background:#202737;padding:1px 5px;border-radius:4px;font-size:12px}
 .tl{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.tl>div{background:var(--card);border:1px solid var(--bd);border-top:3px solid var(--ac);border-radius:8px;padding:10px}
 @media(max-width:800px){.tl{grid-template-columns:1fr}}
 </style></head><body>
-<h1>PO Agent — Workflow, Audit &amp; Fix Plan</h1>
-<div class="sub">Evidence: code review + <code>artifacts/events.jsonl</code> (409 LLM turns) + <code>run-report.json</code> (4 scenarios, qwen3.5:9b). Not executed live.</div>
+<h1>PO Agent — Audit v2: deterministic executor</h1>
+<div class="sub">Fix plan implemented · <code>tsc</code> clean · 14 tests pass · live smoke verified with qwen3.5:9b</div>
 
-<h2>1. Measured symptoms</h2>
+<h2>1. Before → After</h2>
+<div class="card"><b>Before — LLM drives the browser</b>
+<div class="flow"><div class="n b">LLM thinks<br>10–59k chars</div><span class="a">→</span><div class="n">MCP tool call</div><span class="a">→</span><div class="n b">snapshot ≤60k chars<br>into context</div><span class="a">→</span><div class="n b">extra screenshot</div><span class="a">↺ 15–55 turns →</span><div class="n b">LLM writes verdict</div><span class="a">→</span><div class="n b">2nd LLM validates</div></div></div>
+<div class="card"><b>After — LLM = brain (JSON only), code = hands</b>
+<div class="flow"><div class="n g">code: isolated context<br>+ login (cached state)</div><span class="a">→</span><div class="n g">code: page map<br>≤60 elements</div><span class="a">→</span><div class="n i">LLM: strict JSON plan<br>think off · schema-constrained</div><span class="a">→</span><div class="n g">code: validate / normalise<br>AC coverage gate</div><span class="a">→</span><div class="n g">code: Playwright wrapper<br>executes steps</div><span class="a">→</span><div class="n g">code: verdict from<br>assertion results</div></div>
+<div class="flow"><div class="n w">action fails → re-observe → LLM re-plans (≤2×)</div><span class="a">·</span><div class="n w">checkpoint → continue after navigation</div><span class="a">·</span><div class="n g">plans/&lt;id&gt;.json cached → rerun with 0 LLM calls</div></div></div>
+
+<table><tr><th></th><th>Before</th><th>After</th></tr>
+<tr><td>Who clicks</td><td>LLM via MCP tool calls</td><td>Deterministic wrapper</td></tr>
+<tr><td>LLM calls / scenario</td><td>15–55 turns + validator</td><td><b>1–2</b> (0 on cached rerun)</td></tr>
+<tr><td>Verdict</td><td>LLM-written, LLM-validated</td><td>Computed from assertions</td></tr>
+<tr><td>Thinking</td><td>UI forced ON, uncapped</td><td>OFF; hard cap + <code>num_predict</code></td></tr>
+<tr><td>Video</td><td>LLM calls start/stop (32× loop)</td><td>Context <code>recordVideo</code></td></tr>
+<tr><td>Prompt size</td><td>22–33k tokens, ctx 131072</td><td>~700 tokens on fixture, ctx 32768</td></tr></table>
+
+<h2>2. Measured (live smoke: local form fixture, real model)</h2>
 <div class="kpi">
-<div><b style="color:var(--er)">59,023</b>max thinking chars in one turn (US-ACC-S1 #9, zero output)</div>
-<div><b style="color:var(--wa)">26 / 409</b>turns &gt;10k chars thinking (12 &gt;20k)</div>
-<div><b style="color:var(--er)">32×</b>consecutive <code>browser_stop_video</code> (US-ACC-02)</div>
-<div><b style="color:var(--wa)">1033 s</b>slowest scenario (55 tool calls)</div>
-<div><b style="color:var(--wa)">22–33k</b>prompt tokens by turn 20</div>
-</div>
-<h3>Worst thinking turns (chars)</h3>
-<table><tr><th>Scenario / step</th><th>Thinking chars</th><th style="width:50%"></th><th>Output</th></tr>
-<tr><td>US-ACC-S1 #9</td><td>59,023</td><td><span class="bar" style="width:100%"></span></td><td>none</td></tr>
-<tr><td>US-DEC-01 #14</td><td>46,687</td><td><span class="bar" style="width:79%"></span></td><td>none</td></tr>
-<tr><td>US-ACC-01 #15</td><td>33,577</td><td><span class="bar" style="width:57%"></span></td><td>2.4k</td></tr>
-<tr><td>Planner</td><td>29,920</td><td><span class="bar" style="width:51%"></span></td><td>19k</td></tr>
-<tr><td>US-ACC-02 #34</td><td>24,434</td><td><span class="bar" style="width:41%"></span></td><td>none</td></tr>
-<tr><td>US-PRD-01 #21 / US-VAL-02 #10 / US-PRI-01 #8</td><td>~24,000 each</td><td><span class="bar" style="width:41%"></span></td><td>none</td></tr>
-</table>
+<div><b style="color:var(--wa)">268 s</b>cold run (model load)</div>
+<div><b style="color:var(--ok)">27 s</b>warm, fresh LLM plan</div>
+<div><b style="color:var(--ok)">1.9 s</b>cached plan, <b>0 LLM calls</b></div>
+<div><b style="color:var(--er)">190–1033 s</b>old agent, real app (not like-for-like)</div></div>
 
-<h2>2. Current workflow</h2>
-<div class="card">
-<div class="flow">
-<div class="n">specs/*.md</div><span class="a">+</span><div class="n">users.json</div><span class="a">→</span>
-<div class="n i">Stage A Planner<br>1 LLM call, ≤300k chars</div><span class="a">→</span><div class="n">backlog.json</div><span class="a">→</span>
-<div class="n i">Stage B Executor<br>per scenario, sequential</div><span class="a">→</span>
-<div class="n i">Validator<br>1 LLM call</div><span class="a">→</span><div class="n">mergeValidation<br>(downgrade only)</div><span class="a">→</span>
-<div class="n">run-report + tickets</div><span class="a">→</span><div class="n g">SSE → Dashboard</div>
-</div></div>
+<h2>3. Findings &amp; status</h2>
+<table><tr><th>#</th><th>Sev</th><th>Finding</th><th>Fix</th><th>Status</th></tr>
+<tr><td>1</td><td class="p0">P0</td><td>UI think=true overrode .env</td><td>Server default from config; think off by default</td><td style="color:var(--ok)">Done</td></tr>
+<tr><td>2</td><td class="p0">P0</td><td>Cap conditional; no num_predict; one retry path</td><td>Unconditional cap, num_predict, <code>chatSafe()</code> everywhere</td><td style="color:var(--ok)">Done</td></tr>
+<tr><td>3</td><td class="p0">P0</td><td>32× stop_video loop</td><td>Repeat guard (legacy); code owns video (new)</td><td style="color:var(--ok)">Done</td></tr>
+<tr><td>4</td><td class="p0">P0</td><td>Screenshots, 33k prompts, 128K ctx</td><td>No MCP in default path; ctx 32K; keep_alive</td><td style="color:var(--ok)">Done</td></tr>
+<tr><td>5</td><td class="p1">P1</td><td>Widget guessing, ceremony prompt</td><td>DSL + role inference + locator fallback chain</td><td style="color:var(--ok)">Done</td></tr>
+<tr><td>6</td><td class="p1">P1</td><td>Validator truncation / filename heuristic</td><td>Verdict computed from assertions</td><td style="color:var(--ok)">Done</td></tr>
+<tr><td>7</td><td class="p1">P1</td><td>Giant planner call</td><td>think off, JSON format, bounded</td><td style="color:var(--wa)">Partial (not chunked)</td></tr>
+<tr><td>8</td><td class="p1">P1</td><td><code>npx @latest</code> per scenario</td><td>playwright dependency (^1.65.2, legacy MCP still @latest), 1 browser, context per scenario</td><td style="color:var(--ok)">Done</td></tr>
+<tr><td>9</td><td class="p2">P2</td><td>Credentials in git</td><td><code>users.local.json</code> preferred + ignored</td><td style="color:var(--er)">You: rotate + purge history</td></tr>
+<tr><td>10</td><td class="p2">P2</td><td>No src tests</td><td>14 tests incl. e2e on fixture</td><td style="color:var(--ok)">Done</td></tr></table>
 
-<h3>Executor loop — where time goes</h3>
-<div class="card">
-<div class="flow">
-<div class="n">Spawn Playwright MCP<br><code>npx @latest</code></div><span class="a">→</span>
-<div class="n w">chat() to Ollama<br>think = UI value</div><span class="a">→</span>
-<div class="n">tool calls?</div><span class="a">→</span>
-<div class="n">call MCP tool</div><span class="a">→</span>
-<div class="n w">screenshot after EVERY call</div><span class="a">→</span>
-<div class="n w">append result ≤60k chars</div><span class="a">→</span>
-<div class="n">prune old snapshots</div><span class="a">↺</span>
-</div>
-<div class="flow">
-<div class="n">no tool calls → JSON verdict?</div><span class="a">→ yes →</span><div class="n g">verdict</div>
-<span class="a">no →</span><div class="n">nudge "JSON only"</div><span class="a">↺</span>
-<div class="n b">video-only turns are FREE<br>(appSteps not incremented)</div><span class="a">→</span><div class="n b">cap = MAX_STEPS×2 = 60 turns</div>
-</div></div>
+<h2>4. Module map</h2>
+<table><tr><th>Module</th><th>Role</th><th>LLM?</th></tr>
+<tr><td><code>exec/dsl.ts</code></td><td>JSON schema → Ollama <code>format</code>; <code>validatePlan</code> (reject unknown ops, infer roles, require acId)</td><td>no</td></tr>
+<tr><td><code>exec/observe.ts</code></td><td>Compact page map</td><td>no</td></tr>
+<tr><td><code>exec/brain.ts</code></td><td>Plan / re-plan, 1 retry with errors, coverage gate</td><td><b>yes — only here</b></td></tr>
+<tr><td><code>exec/driver.ts</code></td><td>Context, locator chain, <code>executeStep</code>, video, console/5xx</td><td>no</td></tr>
+<tr><td><code>exec/auth.ts</code></td><td>Generic login + cached storageState</td><td>no</td></tr>
+<tr><td><code>exec/verdict.ts</code></td><td>Pure <code>computeVerdict</code></td><td>no</td></tr>
+<tr><td><code>exec/runScripted.ts</code></td><td>Orchestration, plan cache, dashboard events</td><td>no</td></tr></table>
 
-<h3>Thinking-flag path (root cause)</h3>
-<div class="card">
-<div class="lane"><b>.env</b><div class="flow"><div class="n g"><code>LLM_RUN_THINK=false</code></div><span class="a">→</span><div class="n g">config.runThink=false</div><span class="a">⇢</span><div class="n">never used</div></div></div>
-<div class="lane"><b>Dashboard / server</b><div class="flow"><div class="n b">Toggle default ON<br>RunControls.tsx:21</div><span class="a">→</span><div class="n b">status.think=true<br>server/index.ts:161</div><span class="a">→</span><div class="n b"><code>opts.think ?? config.runThink</code><br>boolean always wins</div><span class="a">→</span><div class="n b">Ollama think:true</div><span class="a">→</span><div class="n b">10–59k chars / turn</div></div></div>
-</div>
+<h3>Verdict rules</h3>
+<div class="flow"><div class="n">all assertions of an AC pass</div><span class="a">→</span><div class="n g">AC passed</div>
+<div class="n">any failed assertion</div><span class="a">→</span><div class="n b">FAILED</div>
+<div class="n">unrunnable step / login</div><span class="a">→</span><div class="n w">BLOCKED</div>
+<div class="n">AC without assertion</div><span class="a">→</span><div class="n w">NEEDS_CLARIFICATION</div>
+<div class="n">5xx seen on failure</div><span class="a">→</span><div class="n b">CRITICAL</div></div>
 
-<h2>3. Audit findings</h2>
-<table>
-<tr><th>#</th><th>Sev</th><th>Finding</th><th>Evidence</th><th>Effect</th></tr>
-<tr><td>1</td><td class="p0">P0</td><td>UI think=true overrides <code>.env</code> thinking-off; env flag is dead config</td><td>RunControls.tsx:21, index.ts:161, runner.ts</td><td>Long reasoning on trivial form steps</td></tr>
-<tr><td>2</td><td class="p0">P0</td><td>Thinking cap only fires if no content AND no tool call; none on planner/validator; no <code>num_predict</code>; only executor retries without thinking</td><td>ollama.ts cap check; validator/planner pass <code>think</code> undefined (model default ON)</td><td>20k+ turns, 30k planner thinking, validator skipped on error</td></tr>
-<tr><td>3</td><td class="p0">P0</td><td>Video tools are free; no repeated-call guard; LLM must call <code>stop_video</code></td><td>US-ACC-02: 32× stop_video, 1033 s</td><td>Wasted turns, scenario "stuck"</td></tr>
-<tr><td>4</td><td class="p0">P0</td><td>Extra screenshot after every tool; large non-snapshot results not pruned; num_ctx 131072 on 12 GB GPU</td><td>captureLivePreview; prompt 22–33k tokens; README advises 32K</td><td>Slow prompt eval, more thinking</td></tr>
-<tr><td>5</td><td class="p1">P1</td><td>Generic prompt = ~15 tool calls of ceremony even for a 3-rule form; model guesses widget types, <code>fill_form</code> retries</td><td>prompt.ts; US-REF-01: 11 failed calls, 20× evaluate</td><td>Time + noise</td></tr>
-<tr><td>6</td><td class="p1">P1</td><td>Validator sees 1.5k chars/step, no screenshots; can only downgrade; filename heuristic (<code>-fail.png</code>)</td><td>US-ACC-02 downgraded on filename</td><td>False FAILED verdicts</td></tr>
-<tr><td>7</td><td class="p1">P1</td><td>Planner = one giant call, thinking on, no JSON schema, no retry</td><td>trace-lait.md 2,887 lines; 30k+19k chars</td><td>Slow, fragile backlog</td></tr>
-<tr><td>8</td><td class="p1">P1</td><td><code>npx @playwright/mcp@latest</code> per scenario; MAX_STEPS semantics inconsistent (.env 30 vs example 18)</td><td>mcp.ts, config.ts</td><td>Startup latency, non-reproducible</td></tr>
-<tr><td>9</td><td class="p2">P2</td><td><b>Real-looking credentials committed</b> in <code>config/users.json</code></td><td>tracked in git</td><td>Security — rotate</td></tr>
-<tr><td>10</td><td class="p2">P2</td><td>events.jsonl 4.8 MB token-level, no rotation; stray files; no tests for src/</td><td>artifacts/, debug-snap-before.txt</td><td>Maintenance</td></tr>
-</table>
-
-<h2>4. Fix plan</h2>
-<div class="tl">
-<div><b>Phase 1 · ~1 h</b><br>Stop the bleeding<ul>
-<li>.env authoritative; split think flags (executor off / validator+planner on, capped)</li>
-<li>Unconditional thinking cap + <code>num_predict</code>; retry <code>think:false</code> everywhere</li>
-<li>Repeat guard (2 identical calls → force verdict); cap video calls</li>
-<li>num_ctx → 32768</li></ul></div>
-<div><b>Phase 2 · ~½ day</b><br>Cut per-turn cost<ul>
-<li>Orchestrator owns start/stop video; hide video tools from model</li>
-<li>Throttled, non-blocking preview screenshots</li>
-<li>Prune by size; truncate to ~12k</li>
-<li>Pin MCP version, spawn directly</li></ul></div>
-<div><b>Phase 3 · ~1 day</b><br>Accuracy<ul>
-<li>Scenario-type prompt recipes (form validation, permission…)</li>
-<li>Compact element map instead of full tree</li>
-<li>Verbatim evidence quote per AC; validator checks substring</li>
-<li>Planner chunked per epic with JSON schema</li></ul></div>
-<div><b>Phase 4 · ~½ day</b><br>Observability &amp; hygiene<ul>
-<li>Per-turn thinkingChars / tokens / latency in report</li>
-<li>Rotate events; drop thinking text from disk</li>
-<li>Rotate credentials, untracked users.local.json</li>
-<li>Unit tests: prune, guard, cap, merge</li></ul></div>
-</div>
-
-<h3>Target after fixes</h3>
-<table><tr><th>Metric</th><th>Today</th><th>Target</th></tr>
-<tr><td>Turns &gt;10k thinking chars</td><td>6%</td><td>0%</td></tr>
-<tr><td>Form-validation scenario time</td><td>190–1030 s</td><td>&lt; 180 s</td></tr>
-<tr><td>Identical consecutive tool calls</td><td>up to 32</td><td>≤ 2</td></tr>
-<tr><td>Prompt tokens at turn 20</td><td>22–33k</td><td>&lt; 12k</td></tr>
-<tr><td>Validator downgrades without log evidence</td><td>observed</td><td>0</td></tr></table>
-
-<h2>5. Caveats</h2>
-<div class="card">Logs include runs made before the latest uncommitted edits to <code>runner.ts</code>, <code>config.ts</code>, <code>validator.ts</code>. Re-run after Phase 1 for a clean baseline. Confirm per-request <code>think</code> by logging it (Phase 4).</div>
+<h2>5. Known limits</h2>
+<table><tr><th>Limit</th><th>Mitigation / next step</th></tr>
+<tr><td>9B model sometimes omits an AC even after retry → NEEDS_CLARIFICATION (never a false pass, not cached)</td><td>Gap-fill call for missing ACs; bigger planning model</td></tr>
+<tr><td>Model asserted text on an input (false FAIL) in testing</td><td>Fixed deterministically; review <code>artifacts/plans/*.json</code> after first real run</td></tr>
+<tr><td>Not run against real trace-lait yet; login is heuristic</td><td>Run <code>po-agent run</code>; add per-app login recipe if needed</td></tr>
+<tr><td>Planner is a single call</td><td>Chunk per epic</td></tr>
+<tr><td>Tests must run from PowerShell/cmd (Git Bash drive-letter case breaks vitest)</td><td>Documented in README</td></tr><tr><td>False passes possible (weak assertion, no validator)</td><td>Gate: quoted text in an AC must appear in an assertion value</td></tr>
+<tr><td>Repair / checkpoint paths untested live; only PASSED plans cached</td><td>Add tests; review plans/*.json</td></tr></table>
 </body></html>

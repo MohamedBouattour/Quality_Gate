@@ -3,7 +3,7 @@ import fsSync from "node:fs";
 import path from "node:path";
 import { config, packageRoot } from "./config.js";
 import { startServer } from "./server/index.js";
-import { executePlan, executeRun } from "./workflow.js";
+import { executeAuto, executeDiscover, executePlan, executeRun } from "./workflow.js";
 
 const USAGE = `PO Agent — autonomous Product Owner / UAT verification (local LLM + Playwright MCP)
 
@@ -11,6 +11,8 @@ Usage:
   po-agent [options]          Start the server and immediately open the web dashboard
   po-agent ui [options]       Alias for default start + open browser tab
   po-agent serve [options]    Start the server without opening a browser tab
+  po-agent auto [options]     Full autonomous loop: discover → reason scenarios → run NRT → report
+  po-agent discover           Browse every account, describe screens (artifacts/discovery.json)
   po-agent plan               Stage A: parse spec + personas into artifacts/backlog.json
   po-agent run [options]      Stage B: execute every scenario in isolated agent loops
 
@@ -122,6 +124,12 @@ async function main(): Promise<void> {
         explicitPort: cli.explicitPort,
         open: cli.open ?? false,
       });
+      return;
+    case "auto":
+      await executeAuto({ headed: cli.headed });
+      return;
+    case "discover":
+      await executeDiscover({ headed: cli.headed });
       return;
     case "plan":
       await executePlan();

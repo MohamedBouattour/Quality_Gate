@@ -8,7 +8,9 @@ import { config, liveDir, matchedAppUrl, packageRoot, specsDir } from "../config
 import { openDashboardTab } from "../openBrowser.js";
 import { loadReport, loadTickets, saveTickets } from "../report.js";
 import { estimateTokens } from "../util.js";
-import { executePlan, executeRun } from "../workflow.js";
+import { executeAuto, executePlan, executeRun } from "../workflow.js";
+import { loadDiscovery } from "../discover/discover.js";
+import { summaryFile } from "../summary.js";
 import type { LiveFrame, RunReport, RunnerStatus, TicketStatus } from "../types.js";
 
 const SPEC_EXT_RE = /\.(md|markdown|txt|json)$/i;
@@ -158,7 +160,7 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
     specFile: config.specFile,
     model: config.model,
     numCtx: config.numCtx,
-    think: true,
+    think: config.runThink,
     startedAt: null,
     lastError: null,
   };
@@ -481,7 +483,12 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
     broadcast("status", status);
     res.status(202).json({ started: true });
 
-    executeRun({ headed: status.headed, think: status.think, signal: activeAbort.signal })
+    executeRun({
+      headed: status.headed,
+      think: status.think,
+      signal: activeAbort.signal,
+      scenarioIds: Array.isArray(body.scenarioIds) ? body.scenarioIds.filter((x: unknown) => typeof x === "string") : undefined,
+    })
       .catch((err) => {
         if (!(err instanceof DOMException && err.name === "AbortError")) {
           status.lastError = err instanceof Error ? err.message : String(err);
@@ -493,6 +500,57 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
         status.startedAt = null;
         broadcast("status", status);
       });
+  });
+
+  app.post("/api/auto", express.json(), (req, res) => {
+    if (status.phase !== "idle") {
+      res.status(409).json({ error: `Runner is currently ${status.phase}.` });
+      return;
+    }
+    const body = req.body ?? {};
+    const matchedUrl = applySpecAppMatch(config.specFile);
+    if (matchedUrl) status.appBaseUrl = matchedUrl;
+    if (typeof body.headed === "boolean") status.headed = body.headed;
+    activeAbort = new AbortController();
+    status.phase = "planning";
+    status.startedAt = new Date().toISOString();
+    status.lastError = null;
+    broadcast("status", status);
+    res.status(202).json({ started: true });
+
+    executeAuto({
+      headed: status.headed,
+      think: status.think,
+      signal: activeAbort.signal,
+      skipDiscovery: body.skipDiscovery === true,
+      onPhase: (p) => {
+        status.phase = p;
+        broadcast("status", status);
+      },
+    })
+      .catch((err) => {
+        if (!(err instanceof DOMException && err.name === "AbortError")) {
+          status.lastError = err instanceof Error ? err.message : String(err);
+        }
+      })
+      .finally(() => {
+        activeAbort = null;
+        status.phase = "idle";
+        status.startedAt = null;
+        broadcast("status", status);
+      });
+  });
+
+  app.get("/api/discovery", async (_req, res) => {
+    res.json((await loadDiscovery()) ?? { personas: {} });
+  });
+
+  app.get("/api/summary", async (_req, res) => {
+    try {
+      res.type("text/markdown").send(await fs.readFile(summaryFile(), "utf8"));
+    } catch {
+      res.status(404).json({ error: "No report yet." });
+    }
   });
 
   app.post("/api/stop", (_req, res) => {

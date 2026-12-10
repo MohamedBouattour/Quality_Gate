@@ -213,6 +213,7 @@ export async function triggerRun(body: {
   appBaseUrl?: string;
   specFile?: string;
   think?: boolean;
+  scenarioIds?: string[];
 }): Promise<{ started?: boolean; error?: string }> {
   const res = await fetch("/api/run", {
     method: "POST",

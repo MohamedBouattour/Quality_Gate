@@ -5,8 +5,10 @@ import {
   Clock,
   Cpu,
   ListTodo,
+  Moon,
   PlayCircle,
   ShieldAlert,
+  Sun,
 } from "lucide-react";
 import Board from "./components/Board";
 import ScenarioDrawer from "./components/ScenarioDrawer";
@@ -15,7 +17,7 @@ import ChatWithPo from "./components/ChatWithPo";
 import LiveBrowserPreview from "./components/LiveBrowserPreview";
 import RunControls from "./components/RunControls";
 import AgentStreamPanel, { type LlmStreamState } from "./components/AgentStreamPanel";
-import { Badge, Stat, StatusDot, cx, DragHandle, DROP_TARGET_RING, useDragReorder, usePersistedState } from "./ds";
+import { IconButton, Stat, cx, DragHandle, DROP_TARGET_RING, useDragReorder, usePersistedState } from "./ds";
 import {
   fetchBacklog,
   fetchLatestFrame,
@@ -61,6 +63,15 @@ const IDLE_STREAM: LlmStreamState = {
   responseTokens: null,
 };
 
+/** Read the theme applied by the inline script in index.html. */
+function initialTheme(): "dark" | "light" {
+  try {
+    return localStorage.getItem("po.theme") === "light" ? "light" : "dark";
+  } catch {
+    return "dark";
+  }
+}
+
 export default function App() {
   const [report, setReport] = useState<RunReport | null>(null);
   const [backlog, setBacklog] = useState<BacklogScenario[]>([]);
@@ -72,6 +83,20 @@ export default function App() {
   const [selected, setSelected] = useState<ScenarioRun | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [llmStream, setLlmStream] = useState<LlmStreamState>(IDLE_STREAM);
+  const [theme, setTheme] = useState<"dark" | "light">(initialTheme);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next = prev === "dark" ? "light" : "dark";
+      document.documentElement.classList.toggle("theme-light", next === "light");
+      try {
+        localStorage.setItem("po.theme", next);
+      } catch {
+        /* private mode */
+      }
+      return next;
+    });
+  }, []);
 
   // Draggable dashboard layout, persisted across reloads.
   const [layout, setLayout] = usePersistedState<string[]>("po.layout.v3", [...DEFAULT_LAYOUT]);
@@ -179,11 +204,8 @@ export default function App() {
   const phase = status?.phase ?? "idle";
   // Full workflow = a UAT run that finished with at least one processed scenario.
   const workflowComplete = Boolean(report?.finishedAt) && (report?.scenarios.length ?? 0) > 0;
-  const phasePill = {
-    idle: { tone: "neutral" as const, label: "Idle" },
-    planning: { tone: "sky" as const, label: "Planning" },
-    running: { tone: "emerald" as const, label: "Running UAT" },
-  }[phase];
+  const live = phase !== "idle";
+  const phaseLabel = { idle: "Idle", planning: "Planning", running: "Running UAT" }[phase];
 
   const panels: Record<string, React.ReactNode> = {
     preview: (
@@ -229,20 +251,36 @@ export default function App() {
   return (
     <div className="min-h-screen">
       {/* ------------------------------------------------------------ */}
-      {/* Header                                                       */}
+      {/* Header — slim glass cockpit bar (Stitch design)              */}
       {/* ------------------------------------------------------------ */}
-      <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/80 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-hair bg-raised/80 backdrop-blur-md">
         <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
-            <span className="grid size-9 place-items-center rounded-xl border border-indigo-500/40 bg-indigo-500/15">
-              <Activity className="h-5 w-5 text-indigo-400" />
+            <span className="grid size-9 place-items-center rounded-lg border border-hair2 bg-gradient-to-br from-brand via-indigo-500 to-magic shadow-md shadow-black/30">
+              <Activity className="h-5 w-5 text-white" strokeWidth={2.4} />
             </span>
-            <div>
-              <h1 className="flex items-center gap-2 text-lg font-semibold leading-tight text-slate-100">
-                PO Agent — Sprint QA Board
-              </h1>
-              <p className="text-xs text-slate-400">
-                Run {report?.runId ?? "—"} · started{" "}
+            <div className="leading-tight">
+              <div className="flex items-center gap-2">
+                <h1 className="text-[15px] font-bold tracking-tight text-fg">
+                  PO-Agent QA
+                </h1>
+                <span
+                  className={cx(
+                    "flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium",
+                    live ? "border-ok/40 bg-ok/10 text-ok" : "border-hair2 bg-panelhigh/60 text-fg3"
+                  )}
+                >
+                  {live && (
+                    <span className="relative flex h-1.5 w-1.5">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ok opacity-75" />
+                      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-ok" />
+                    </span>
+                  )}
+                  {phaseLabel}
+                </span>
+              </div>
+              <p className="mt-0.5 font-mono text-[11px] text-fg3">
+                Sprint QA Board · run {report?.runId ?? "—"} · started{" "}
                 {report?.startedAt ? new Date(report.startedAt).toLocaleTimeString() : "—"}
               </p>
             </div>
@@ -250,34 +288,38 @@ export default function App() {
 
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <Stat
-              icon={<Cpu className="h-3.5 w-3.5 text-sky-300" />}
+              className="hidden md:flex"
+              icon={<Cpu className="h-3.5 w-3.5" />}
               label="Model"
               value={report?.model ?? status?.model ?? "—"}
               tone="sky"
-              className="max-w-[220px]"
             />
             <Stat
-              icon={<CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" />}
+              icon={<CheckCircle2 className="h-3.5 w-3.5" />}
               label="Pass rate"
               value={`${passRate}%`}
               tone="emerald"
             />
             <Stat
-              icon={<Clock className="h-3.5 w-3.5 text-violet-300" />}
-              label="Spec compat (avg)"
+              icon={<Clock className="h-3.5 w-3.5" />}
+              label="Spec compat"
               value={`${avgScore}`}
               tone="violet"
             />
             <Stat
-              icon={<ShieldAlert className="h-3.5 w-3.5 text-red-300" />}
-              label="Critical blockers"
+              icon={<ShieldAlert className="h-3.5 w-3.5" />}
+              label="Critical"
               value={`${criticals}`}
               tone={criticals > 0 ? "red" : "neutral"}
             />
-            <Badge tone={phasePill.tone} className="gap-1.5 px-2.5 py-1 text-[11px]">
-              <StatusDot active={phase !== "idle"} />
-              {phasePill.label}
-            </Badge>
+
+            <div className="mx-1 hidden h-5 w-px bg-hair2 sm:block" />
+            <IconButton
+              label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+              onClick={toggleTheme}
+            >
+              {theme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+            </IconButton>
           </div>
         </div>
       </header>
@@ -288,12 +330,13 @@ export default function App() {
         selectedSpec={selectedSpec}
         onSelectSpec={handleSelectSpec}
         onRefreshSpecs={refreshSpecs}
+        backlog={backlog}
       />
 
       {/* ------------------------------------------------------------ */}
       {/* Draggable panel grid                                         */}
       {/* ------------------------------------------------------------ */}
-      <main className="w-full px-4 py-5 sm:px-6">
+      <main className="mx-auto w-full max-w-[1600px] px-4 py-5 sm:px-6">
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2 xl:grid-cols-12 xl:grid-flow-row-dense">
           {layout.map((id) => (
             <div
@@ -311,7 +354,7 @@ export default function App() {
           ))}
         </div>
 
-        <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-slate-600">
+        <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-fg3">
           <ListTodo className="h-3 w-3" />
           Drag panel grips to rearrange — layout is saved locally.
           <PlayCircle className="ml-2 h-3 w-3" />

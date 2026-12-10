@@ -26,7 +26,7 @@ export default function LiveBrowserPreview({
   const viewport = (fullScreen: boolean) => (
     <div
       className={cx(
-        "relative flex w-full items-center justify-center overflow-hidden bg-slate-950",
+        "relative flex w-full items-center justify-center overflow-hidden bg-inset",
         fullScreen ? "h-[78vh]" : "aspect-video max-h-[420px]"
       )}
     >
@@ -38,13 +38,13 @@ export default function LiveBrowserPreview({
         />
       ) : (
         <div className="flex flex-col items-center gap-2 px-6 text-center">
-          <Monitor className="h-8 w-8 text-slate-700" />
-          <p className="text-sm font-medium text-slate-400">
+          <Monitor className="h-8 w-8 text-fg3/60" />
+          <p className="text-sm font-medium text-fg2">
             {isLive ? "Waiting for first browser frame…" : "No active browser preview"}
           </p>
-          <p className="max-w-md text-xs text-slate-600">
-            Click <span className="text-slate-400">Run UAT</span> above (or run{" "}
-            <code className="text-slate-400">po-agent run</code>) to watch the automated browser
+          <p className="max-w-md text-xs text-fg3/80">
+            Click <span className="text-fg2">Run UAT</span> above (or run{" "}
+            <code className="text-fg2">po-agent run</code>) to watch the automated browser
             test live here.
           </p>
         </div>
@@ -54,20 +54,20 @@ export default function LiveBrowserPreview({
 
   return (
     <>
-      <section className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/40 shadow-lg shadow-slate-950/20">
+      <section className="overflow-hidden rounded-xl border border-hair bg-panel/50 shadow-lg shadow-black/25">
         {/* Browser window chrome */}
-        <div className="flex flex-wrap items-center gap-3 border-b border-slate-800 bg-slate-900/80 px-3 py-2">
+        <div className="flex flex-wrap items-center gap-3 border-b border-hair bg-raised/80 px-3 py-2">
           <div className="flex items-center gap-1.5">
             {dragHandle}
-            <span className="h-2.5 w-2.5 rounded-full bg-red-500/70" />
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-500/70" />
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500/70" />
+            <span className="h-2.5 w-2.5 rounded-full bg-bad/70" />
+            <span className="h-2.5 w-2.5 rounded-full bg-warn/70" />
+            <span className="h-2.5 w-2.5 rounded-full bg-ok/70" />
           </div>
 
           <span
             className={cx(
               "flex items-center gap-1.5 rounded px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider",
-              isLive ? "bg-emerald-500/15 text-emerald-300" : "bg-slate-800 text-slate-400"
+              isLive ? "bg-ok/10 text-ok" : "bg-panelhigh/80 text-fg2"
             )}
           >
             <StatusDot active={isLive} />
@@ -75,8 +75,8 @@ export default function LiveBrowserPreview({
           </span>
 
           {/* Address bar */}
-          <div className="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-slate-800 bg-slate-950/80 px-2.5 py-1 text-xs text-slate-300">
-            <Globe className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+          <div className="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-hair bg-inset/80 px-2.5 py-1 text-xs text-fg2">
+            <Globe className="h-3.5 w-3.5 shrink-0 text-fg3" />
             <span className="truncate font-mono text-[11px]">{displayUrl}</span>
           </div>
 
@@ -104,19 +104,19 @@ export default function LiveBrowserPreview({
         {!collapsed && (
           <>
             {viewport(false)}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-slate-900/60 px-3 py-1.5 text-[11px] text-slate-400">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hair bg-raised/60 px-3 py-1.5 text-[11px] text-fg2">
               <div className="flex min-w-0 items-center gap-2">
                 {frame ? (
                   <>
-                    <span className="shrink-0 font-mono text-indigo-300">{frame.scenarioId}</span>
-                    {frame.title && <span className="truncate text-slate-300">{frame.title}</span>}
+                    <span className="shrink-0 font-mono text-brand">{frame.scenarioId}</span>
+                    {frame.title && <span className="truncate text-fg2">{frame.title}</span>}
                     {frame.persona && <Badge tone="plain">{frame.persona}</Badge>}
                   </>
                 ) : (
                   <span>Testing browser screen preview</span>
                 )}
               </div>
-              <div className="flex items-center gap-3 text-slate-500">
+              <div className="flex items-center gap-3 text-fg3">
                 {headed && <Badge tone="amber">Headed desktop window active</Badge>}
                 {frame && <span>Updated {new Date(frame.at).toLocaleTimeString()}</span>}
               </div>
@@ -131,10 +131,10 @@ export default function LiveBrowserPreview({
           onClick={() => setExpanded(false)}
         >
           <div
-            className="w-full max-w-6xl overflow-hidden rounded-xl border border-slate-700 bg-slate-950"
+            className="w-full max-w-6xl overflow-hidden rounded-xl border border-hair2 bg-inset"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-3 border-b border-slate-800 bg-slate-900 px-4 py-2 text-xs text-slate-300">
+            <div className="flex items-center justify-between gap-3 border-b border-hair bg-panelhigh/70 px-4 py-2 text-xs text-fg2">
               <span className="truncate font-mono">
                 {frame?.scenarioId} · #{frame?.step} {frame?.tool} · {displayUrl}
               </span>

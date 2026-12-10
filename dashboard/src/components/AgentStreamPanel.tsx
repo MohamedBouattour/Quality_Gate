@@ -55,27 +55,27 @@ export default function AgentStreamPanel({
           : "Idle";
 
   return (
-    <section className="rounded-xl border border-slate-800 bg-slate-900/30">
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 px-4 py-2">
+    <section className="rounded-xl border border-hair bg-panel/70">
+      <div className="flex flex-wrap items-center gap-2 border-b border-hair px-4 py-2">
         {dragHandle}
-        <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+        <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-fg2">
           {isWorking ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-400" />
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" />
           ) : (
-            <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
+            <Sparkles className="h-3.5 w-3.5 text-brand" />
           )}
           Agent Thinking & Output
         </h2>
         <span
           className={`ml-auto rounded px-2 py-0.5 font-mono text-[10px] ${
             isWorking
-              ? "bg-indigo-500/15 text-indigo-300"
-              : "bg-slate-800 text-slate-400"
+              ? "bg-brand/10 text-brand"
+              : "bg-panelhigh/80 text-fg2"
           }`}
         >
           {phaseLabel}
         </span>
-        <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+        <span className="rounded bg-panelhigh/80 px-1.5 py-0.5 font-mono text-[10px] text-fg2">
           {ctxLabel}
         </span>
         {(stream.thinking || stream.content) && (
@@ -83,7 +83,7 @@ export default function AgentStreamPanel({
             type="button"
             onClick={onClear}
             title="Clear stream preview"
-            className="rounded p-1 text-slate-500 hover:bg-slate-800 hover:text-slate-300"
+            className="rounded p-1 text-fg3 hover:bg-panelhigh/80 hover:text-fg2"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>
@@ -92,25 +92,25 @@ export default function AgentStreamPanel({
 
       <div className="space-y-3 p-4">
         {!stream.thinking && !stream.content && !isWorking && (
-          <p className="text-xs text-slate-500">
-            Click <span className="text-slate-300">Plan</span> or{" "}
-            <span className="text-slate-300">Run UAT</span> in the toolbar above to watch the LLM&apos;s live thinking and messages stream here.
+          <p className="text-xs text-fg3">
+            Click <span className="text-fg2">Plan</span> or{" "}
+            <span className="text-fg2">Run UAT</span> in the toolbar above to watch the LLM&apos;s live thinking and messages stream here.
           </p>
         )}
 
         {isWorking && !stream.thinking && !stream.content && (
-          <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2.5 text-xs text-slate-400">
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-400" />
+          <div className="flex items-center gap-2 rounded-lg border border-hair bg-inset/60 px-3 py-2.5 text-xs text-fg2">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" />
             Evaluating prompt in {ctxLabel}… waiting for first streamed tokens.
           </div>
         )}
 
         {stream.thinking && (
-          <div className="overflow-hidden rounded-lg border border-violet-500/30 bg-slate-950/60">
+          <div className="overflow-hidden rounded-lg border border-magic/30 bg-inset/60">
             <button
               type="button"
               onClick={() => setShowThinking((v) => !v)}
-              className="flex w-full items-center justify-between bg-violet-950/25 px-3 py-1.5 text-[11px] font-medium text-violet-300 hover:bg-violet-950/40"
+              className="flex w-full items-center justify-between bg-magic/10 px-3 py-1.5 text-[11px] font-medium text-magic hover:bg-magic/15"
             >
               <span className="flex items-center gap-1.5">
                 <Brain className="h-3.5 w-3.5" />
@@ -119,8 +119,8 @@ export default function AgentStreamPanel({
               <ChevronDown className={`h-3.5 w-3.5 transition ${showThinking ? "rotate-180" : ""}`} />
             </button>
             {showThinking && (
-              <div ref={thinkingRef} className="max-h-48 overflow-y-auto border-t border-violet-500/20 p-3">
-                <p className="whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-slate-400">
+              <div ref={thinkingRef} className="max-h-48 overflow-y-auto border-t border-magic/20 p-3">
+                <p className="whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-fg2">
                   {stream.thinking}
                 </p>
               </div>
@@ -129,12 +129,12 @@ export default function AgentStreamPanel({
         )}
 
         {stream.content && (
-          <div className="overflow-hidden rounded-lg border border-slate-700 bg-slate-950/70">
-            <div className="border-b border-slate-800 bg-slate-900/60 px-3 py-1.5 text-[11px] font-medium text-slate-300">
+          <div className="overflow-hidden rounded-lg border border-hair2 bg-inset/70">
+            <div className="border-b border-hair bg-raised/60 px-3 py-1.5 text-[11px] font-medium text-fg2">
               Generated Message / Output
             </div>
             <div ref={contentRef} className="max-h-56 overflow-y-auto p-3">
-              <p className="whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-slate-200">
+              <p className="whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-fg">
                 {stream.content}
               </p>
             </div>
@@ -142,7 +142,7 @@ export default function AgentStreamPanel({
         )}
 
         {!stream.active && (stream.promptTokens != null || stream.responseTokens != null) && (
-          <p className="text-[11px] text-emerald-400">
+          <p className="text-[11px] text-ok">
             Completed · prompt {stream.promptTokens ?? "?"} / output {stream.responseTokens ?? "?"} tokens
           </p>
         )}

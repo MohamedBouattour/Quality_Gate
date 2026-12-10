@@ -10,6 +10,8 @@ export interface Scenario {
   persona: string;
   preconditions: string;
   acceptanceCriteria: AcceptanceCriterion[];
+  /** Test-data management: when set, the scenario is reported BLOCKED with this reason without running. */
+  skipReason?: string;
 }
 
 export interface Persona {
@@ -94,6 +96,15 @@ export interface ScenarioRun extends Verdict {
   stepsUsed: number;
   durationMs: number;
   validation?: ValidationReport;
+  /** How this run was produced (deterministic executor stats). */
+  execution?: {
+    executor: "deterministic" | "agent";
+    planSource: "cache" | "llm";
+    llmCalls: number;
+    repairs: number;
+    checkpoints: number;
+    diagnoses?: number;
+  };
 }
 
 export interface RunReport {

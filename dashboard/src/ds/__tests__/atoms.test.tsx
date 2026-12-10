@@ -7,7 +7,7 @@ describe("Badge", () => {
     render(<Badge tone="emerald">PASS</Badge>);
     const el = screen.getByText("PASS");
     expect(el).toBeInTheDocument();
-    expect(el.className).toContain("text-emerald-300");
+    expect(el.className).toContain("text-ok");
   });
 });
 

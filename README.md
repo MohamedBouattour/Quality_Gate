@@ -1,5 +1,7 @@
 # PO Agent — Autonomous Product Owner / UAT Verification
 
+> **Default engine (v2):** the LLM only emits a strict-JSON test plan; a deterministic Playwright wrapper executes it and computes the verdict (see "Executor" below). The MCP tool-calling loop described next is the legacy `EXECUTOR=agent` fallback.
+
 A local-first agent that validates a live web app against a product spec, using:
 
 - **Local LLM** via Ollama (OpenAI-compatible `/v1` endpoint) — reasoning + strict JSON verdicts
@@ -100,3 +102,19 @@ npm run dashboard # React board on http://localhost:5173 (proxies /api to :8787)
 - **Columns:** In Testing / Queued → Failed (sorted CRITICAL → MINOR) → Blocked / Spec Ambiguous → PO Accepted
 - **Sprint health header:** pass rate, avg spec-compat score, critical blockers, model name
 - **Inspection drawer:** HTML5 video with 0.5x–2x playback, failure screenshot toggle, AC expected-vs-actual diff table, copy-as-Markdown bug tickets, LLM tool-trace accordion
+
+## Executor: LLM = brain, code = hands (default)
+
+`EXECUTOR=deterministic` (default). Per scenario:
+
+1. **Code** opens an isolated Playwright `BrowserContext` (video on, cached login `storageState` per persona) and logs in.
+2. **Code** builds a compact page map (role / accessible name / flags, ≤60 elements).
+3. **LLM** (think off, Ollama `format` = JSON schema, `num_predict` bounded) returns a strict-JSON plan: `goto/fill/click/select/check/press` + `expect*` assertions, every assertion tagged with an `acId`. The plan is re-validated in code (unknown ops rejected, missing roles inferred, coverage of every AC enforced, 1 retry with validator errors).
+4. **Code** executes each step via a generic wrapper (user-facing locators with fallback chain, auto-wait, no sleeps, screenshot on failure, console/5xx capture).
+5. A failed action triggers ≤ `MAX_REPAIRS` re-plans from a fresh page map; `checkpoint` steps let the plan continue after navigation.
+6. **Code** computes the verdict: AC passes iff all its assertions pass; any failed assertion → FAILED; unrunnable → BLOCKED; uncovered AC → NEEDS_CLARIFICATION. No LLM validator is needed.
+7. The executed plan is saved to `artifacts/plans/<scenarioId>.json` (versioned). Re-runs replay it with **0 LLM calls** (regression mode). Delete the file (or change the scenario) to regenerate.
+
+`EXECUTOR=agent` keeps the previous free-form MCP tool-calling loop (now with repeat guard, capped thinking, retry without thinking).
+
+Tests: `npm test` (use a PowerShell/cmd window; Git Bash's lowercase drive letter breaks vitest on Windows). Live smoke: `npx tsx scripts/smoke-scripted.ts`.

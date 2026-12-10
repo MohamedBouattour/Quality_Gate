@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { config, liveDir, videoDir } from "../config.js";
-import { chat, type ChatMessage } from "../llm/ollama.js";
+import { chatSafe, type ChatMessage } from "../llm/ollama.js";
 import { extractJson } from "../llm/extractJson.js";
 import { createPlaywrightMcp, toOpenAiTools, type McpHandle } from "./mcp.js";
 import { PO_SYSTEM_PROMPT, buildScenarioBrief } from "./prompt.js";
@@ -111,7 +111,7 @@ function extractSavedImagePath(res: unknown): string | undefined {
   return match?.[1];
 }
 
-async function saveLiveFrame(
+export async function saveLiveFrame(
   buf: Buffer,
   ext: "jpg" | "png",
   meta: Omit<LiveFrame, "imageFile" | "seq">
@@ -421,6 +421,10 @@ export async function runScenario(
   let stepsUsed = 0;
   let appSteps = 0;
   let lastPageUrl: string | undefined;
+  let lastSig = "";
+  let repeatCount = 0;
+  let videoCalls = 0;
+  let forceVerdict = false;
 
   try {
     mcp = await createPlaywrightMcp({ headed: opts.headed });
@@ -448,20 +452,7 @@ export async function runScenario(
         think: opts.think ?? config.runThink,
         signal: opts.signal,
       };
-      let chatResult: Awaited<ReturnType<typeof chat>>;
-      try {
-        chatResult = await chat(messages, openaiTools, chatOpts);
-      } catch (err) {
-        // Small models can loop forever in thinking mode. Retry the step once
-        // with thinking disabled instead of failing the whole scenario.
-        if (!/thinking loop/i.test((err as Error).message)) throw err;
-        emitEvent({
-          type: "log",
-          message: `${scenario.scenarioId}: thinking loop detected, retrying step without thinking…`,
-          at: new Date().toISOString(),
-        });
-        chatResult = await chat(messages, openaiTools, { ...chatOpts, think: false });
-      }
+      const chatResult = await chatSafe(messages, openaiTools, chatOpts);
       const { content, toolCalls } = chatResult;
 
       if (toolCalls.length === 0) {
@@ -492,6 +483,22 @@ export async function runScenario(
       });
 
       for (const tc of toolCalls) {
+        // Repeat guard: identical consecutive calls (e.g. 32x browser_stop_video) are
+        // answered synthetically; after 3 the verdict is forced.
+        const sig = tc.name + JSON.stringify(tc.arguments);
+        repeatCount = sig === lastSig ? repeatCount + 1 : 1;
+        lastSig = sig;
+        if (VIDEO_ONLY_TOOLS.has(tc.name) && ++videoCalls > 8) repeatCount = Math.max(repeatCount, 3);
+        if (repeatCount >= 2) {
+          messages.push({
+            role: "tool",
+            tool_call_id: tc.id,
+            name: tc.name,
+            content: "Already done. Do not repeat this call — output the final JSON verdict now.",
+          });
+          if (repeatCount >= 3) forceVerdict = true;
+          continue;
+        }
         if (opts.signal?.aborted) {
           verdict = blockedVerdict(scenario, personaKey, "Run stopped by user.");
           break;
@@ -561,6 +568,11 @@ export async function runScenario(
       }
 
       if (verdict) break;
+      if (forceVerdict) {
+        messages.push({ role: "user", content: "Stop calling tools. Respond ONLY with the final JSON verdict object now." });
+        forceVerdict = false;
+        repeatCount = 0;
+      }
       // Video instrumentation (start/show/chapter/stop) is mandatory setup mandated
       // by the system prompt — it never interacts with the app, so it does not
       // consume the scenario's interaction budget.

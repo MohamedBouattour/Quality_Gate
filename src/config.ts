@@ -72,24 +72,51 @@ export function matchedAppUrl(specFile: string): string | undefined {
 export const config = {
   ollamaBaseUrl: process.env.OLLAMA_BASE_URL ?? "http://localhost:11434",
   model: process.env.OLLAMA_MODEL ?? "qwen3.5:9b",
-  numCtx: Number(process.env.OLLAMA_NUM_CTX ?? 131_072),
+  numCtx: Number(process.env.OLLAMA_NUM_CTX ?? 32_768),
+  numPredict: Number(process.env.LLM_NUM_PREDICT ?? 2_048),
+  numPredictThink: Number(process.env.LLM_NUM_PREDICT_THINK ?? 6_144),
 
   appBaseUrl: process.env.APP_BASE_URL ?? "http://localhost:3000",
 
   specFile: resolveDefaultSpecFile(),
-  usersFile: resolvePath(process.env.USERS_FILE, "config/users.json"),
+  usersFile: resolvePath(
+    process.env.USERS_FILE,
+    fs.existsSync(path.resolve("config/users.local.json")) ? "config/users.local.json" : "config/users.json"
+  ),
 
   artifactsDir: resolvePath(process.env.ARTIFACTS_DIR, "artifacts"),
 
   maxStepsPerScenario: Number(process.env.MAX_STEPS ?? 30),
   snapshotsToKeep: Number(process.env.SNAPSHOTS_TO_KEEP ?? 2),
   llmTimeoutMs: Number(process.env.LLM_TIMEOUT_MS ?? 300_000),
-  thinkingCharCap: Number(process.env.LLM_THINKING_CHAR_CAP ?? 48_000),
+  thinkingCharCap: Number(process.env.LLM_THINKING_CHAR_CAP ?? 6_000),
   /** Executor thinking mode: on a 9B model it routinely burns 10-30k chars
    *  (minutes of wall time) deliberating over widgets, and can loop entirely.
    *  Disabled by default; the validator sub-agent still thinks. */
-  runThink: (process.env.LLM_RUN_THINK ?? "false").toLowerCase() !== "false",
+  runThink: (process.env.LLM_RUN_THINK ?? "false").toLowerCase() === "true",
+  /** Planner thinking default (UI may override per request). */
+  planThink: (process.env.LLM_PLAN_THINK ?? "false").toLowerCase() === "true",
+  /** "deterministic": LLM emits a strict-JSON test plan, Playwright wrapper executes it.
+   *  "agent": legacy free-form tool-calling loop over Playwright MCP. */
+  executor: (process.env.EXECUTOR ?? "deterministic").toLowerCase() === "agent" ? ("agent" as const) : ("deterministic" as const),
+  plansDir: "",
+  /** LLM precondition check after login (catches e.g. "unattached" accounts that are attached). */
+  /** Generate + save the plan, then stop before executing any step (safe review mode, no writes). */
+  planOnly: (process.env.PLAN_ONLY ?? "false").toLowerCase() === "true",
+  precheck: (process.env.PRECHECK ?? "true").toLowerCase() !== "false",
+  maxDiagnoses: Number(process.env.MAX_DIAGNOSES ?? 4),
+  maxRepairs: Number(process.env.MAX_REPAIRS ?? 2),
+  stepTimeoutMs: Number(process.env.STEP_TIMEOUT_MS ?? 8_000),
+  reuseCachedPlans: (process.env.REUSE_PLANS ?? "true").toLowerCase() !== "false",
   validateSteps: (process.env.VALIDATE_STEPS ?? "true").toLowerCase() !== "false",
+
+  /** OpenRouter (free models) for step 1: spec -> scenarios. Optional; falls back to Ollama. */
+  openRouterKey: process.env.OPEN_ROUTER_API_KEY ?? process.env.OPENROUTER_API_KEY ?? "",
+  openRouterModels: (process.env.OPENROUTER_MODELS ?? "meta-llama/llama-3.3-70b-instruct:free,qwen/qwen3-235b-a22b:free,deepseek/deepseek-chat-v3-0324:free")
+    .split(",").map((m) => m.trim()).filter(Boolean),
+
+  /** Discovery crawl budget per account (read-only). */
+  discoveryMaxPages: Number(process.env.DISCOVERY_MAX_PAGES ?? 10),
 
   serverPort: Number(process.env.PORT ?? 8787),
 
@@ -98,5 +125,7 @@ export const config = {
   mcpArgs: (process.env.MCP_ARGS ?? "@playwright/mcp@latest --caps=devtools --isolated").split(" ").filter(Boolean),
 };
 
+config.plansDir = path.join(config.artifactsDir, "plans");
+export const authDir = path.join(config.artifactsDir, "auth");
 export const videoDir = path.join(config.artifactsDir, "videos");
 export const liveDir = path.join(config.artifactsDir, "live");

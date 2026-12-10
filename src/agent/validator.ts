@@ -1,4 +1,4 @@
-import { chat } from "../llm/ollama.js";
+import { chatSafe as chat } from "../llm/ollama.js";
 import { extractJson } from "../llm/extractJson.js";
 import { emitEvent } from "../events.js";
 import type { Scenario, TraceEntry, ValidationReport } from "../types.js";
@@ -83,7 +83,7 @@ Review every step and return the validation JSON now.`;
       { role: "user", content: userMessage },
     ],
     [],
-    { phase: "run", scenarioId: scenario.scenarioId, step: trace.length + 1, think: opts.think, signal: opts.signal }
+    { phase: "run", scenarioId: scenario.scenarioId, step: trace.length + 1, think: opts.think ?? false, signal: opts.signal, format: "json" }
   );
 
   let raw: any;

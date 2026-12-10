@@ -1,0 +1,69 @@
+{
+  "scenarioId": "US-ALT-01",
+  "hash": "88b3b84a746d",
+  "model": "qwen3.5:9b",
+  "generatedAt": "2026-12-10T19:18:52.132Z",
+  "steps": [
+    {
+      "id": "s1",
+      "op": "goto",
+      "description": "Navigate to the Alerts page",
+      "value": "https://trace-lait.wall-street.cloud/trace-lait/alertes"
+    },
+    {
+      "id": "s2",
+      "op": "click",
+      "description": "Click the 'Centre silencieux' alert filter to focus on the specific alert type",
+      "target": {
+        "by": "role",
+        "name": "Centre silencieux",
+        "role": "button"
+      }
+    },
+    {
+      "id": "s3",
+      "op": "click",
+      "description": "Click the first available 'Traiter' button to process the silence alert",
+      "target": {
+        "by": "text",
+        "name": "Traiter"
+      }
+    },
+    {
+      "id": "s4",
+      "op": "expectText",
+      "description": "Verify that the alert status is now marked as 'Traitée' (Handled)",
+      "value": "Traitée",
+      "acId": "ALT04",
+      "severity": "MAJOR"
+    },
+    {
+      "id": "s1",
+      "op": "expectVisible",
+      "description": "Verify the author field is visible on the alert card",
+      "target": {
+        "by": "text",
+        "name": "crda_beja"
+      },
+      "value": "crda_beja",
+      "acId": "ALT04",
+      "severity": "MAJOR"
+    },
+    {
+      "id": "s6",
+      "op": "expectText",
+      "description": "Verify that the date of processing is visible on the alert card",
+      "value": "Date",
+      "acId": "ALT04",
+      "severity": "MINOR"
+    },
+    {
+      "id": "s7",
+      "op": "expectText",
+      "description": "Verify that the reason/motif (Centre silencieux) is visible on the alert card",
+      "value": "Centre silencieux",
+      "acId": "ALT04",
+      "severity": "MINOR"
+    }
+  ]
+}

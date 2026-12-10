@@ -1,176 +1,93 @@
-# PO Agent — Workflow, Audit & Fix Plan
+# PO Agent — Workflow, Audit, Fixes (v2: deterministic executor)
 
-Scope: `src/` orchestrator (planner → executor → validator → report), Ollama client, Playwright MCP wiring, dashboard run controls.
-Evidence: code review plus `artifacts/events.jsonl` (409 LLM turns, 4.8 MB) and `artifacts/run-report.json` (4 scenarios, model `qwen3.5:9b`, run of 2026-12-10).
+Status: **fix plan implemented.** `tsc` clean, 14 unit/e2e tests pass, live smoke run verified with the real model (qwen3.5:9b).
 
----
-
-## 1. Current workflow
-
-### 1.1 End-to-end
+## 1. Before → After
 
 ```mermaid
 flowchart LR
-  SPEC[specs/*.md] --> PLAN
-  USERS[config/users.json] --> PLAN
-  subgraph A[Stage A - Planner]
-    PLAN[planScenarios: 1 LLM call, whole spec up to 300k chars] --> BL[(backlog.json)]
+  subgraph BEFORE[Before: LLM drives the browser]
+    A1[LLM thinks 10-59k chars] --> A2[tool call via Playwright MCP] --> A3[snapshot ≤60k chars back into context] --> A4[extra screenshot] --> A1
+    A1 --> A5[LLM writes verdict] --> A6[2nd LLM validates] --> A7[merge]
   end
-  BL --> LOOP
-  subgraph B[Stage B - per scenario, sequential]
-    LOOP[runScenario] --> VAL[Validator LLM pass]
-    VAL --> MERGE[mergeValidation: can only downgrade]
+  subgraph AFTER[After: LLM = brain, code = hands]
+    B1[code: isolated context + login] --> B2[code: page map ≤60 elements] --> B3[LLM: strict JSON plan, think off, schema-constrained]
+    B3 --> B4[code: validate / normalise / AC coverage gate]
+    B4 --> B5[code: Playwright wrapper executes steps]
+    B5 -->|action failed ≤2x| B6[code: re-observe] --> B3
+    B5 --> B7[code: verdict from assertions]
+    B4 --> B8[(plans/ID.json cache)] -.->|rerun: 0 LLM calls| B5
   end
-  MERGE --> REP[(run-report.json)] --> TIX[(tickets.json)]
-  REP --> SSE[Express SSE :8787] --> UI[React dashboard]
-  EV[(events.jsonl)] --> SSE
 ```
 
-### 1.2 Executor loop (`runScenario`) — where the time goes
-
-```mermaid
-flowchart TD
-  S[Spawn fresh Playwright MCP process] --> M[messages = system prompt + scenario brief]
-  M --> T{turn <= MAX_STEPS x 2}
-  T -->|yes| C[chat to Ollama, streaming, think = dashboard value ?? env]
-  C --> TC{tool calls?}
-  TC -->|no| J{valid JSON verdict?}
-  J -->|yes| V[verdict]
-  J -->|no| N[nudge: 'respond ONLY with JSON'] --> T
-  TC -->|yes| X[call each MCP tool + screenshot after EVERY call]
-  X --> P[append tool result, full snapshot up to 60k chars]
-  P --> CNT{only video tools?}
-  CNT -->|yes| FREE[appSteps NOT incremented] --> PR
-  CNT -->|no| INC[appSteps++] --> CAP{appSteps >= MAX_STEPS}
-  CAP -->|yes| BLK[BLOCKED: step cap]
-  CAP -->|no| PR[pruneSnapshots keep last 2] --> T
-  T -->|no| BLK
-  V --> VAL[Validator: 1 more LLM call, think undefined = model default ON]
-  BLK --> VAL
-```
-
-### 1.3 Thinking-mode decision (the root of the complaint)
-
-```mermaid
-flowchart TD
-  ENV[".env LLM_RUN_THINK=false"] --> CFG[config.runThink = false]
-  UI["Dashboard 'Thinking: On' default, RunControls.tsx:21"] --> ST["server status.think = true, index.ts:161"]
-  ST --> RUN["executeRun({think: true})"]
-  RUN --> OPT["runner: opts.think ?? config.runThink"]
-  CFG -.->|never reached, opts.think is a boolean| OPT
-  OPT --> OL["Ollama body.think = true"]
-  OL --> BIG["10k-59k chars of reasoning per turn"]
-```
-
----
-
-## 2. Measured symptoms
-
-| Metric (from artifacts) | Value |
-|---|---|
-| LLM turns analysed | 409 |
-| Turns with > 10k chars of thinking | 26 (6%) |
-| Turns with > 20k chars of thinking | 12 (3%) |
-| Worst single turn | 59,023 chars (`US-ACC-S1` step 9), zero output |
-| Turns that burned >18k chars and produced **no content and no tool call** | at least 7 (`US-DEC-01`, `US-ACC-02`, `US-PRD-01`, `US-VAL-02`, `US-PRI-01`, ...) |
-| `US-ACC-02` | 1033 s, 55 tool calls, **32 consecutive `browser_stop_video`** calls |
-| `US-REF-01` | 20 `browser_evaluate` calls, 11 failed tool calls |
-| Planner turn | 29,920 chars of thinking, then 19k chars of content |
-
----
-
-## 3. Audit findings
-
-Severity: **P0** = causes the reported symptoms directly, **P1** = large accuracy/time cost, **P2** = hygiene.
-
-### P0-1 — Dashboard overrides the "thinking off" setting
-- `RunControls.tsx:21` defaults `think` to `true`; `server/index.ts:161` defaults `status.think = true`; both flow into `executeRun({think})`.
-- `runner.ts`: `think: opts.think ?? config.runThink` — a boolean from the UI always wins, so `LLM_RUN_THINK=false` in `.env` is **dead config**. The comment in `.env` ("disabled by default") is false in practice.
-- Result: a 9B model reasons for 10–59k chars on every turn, including trivial ones like "fill 2 fields and click submit".
-
-### P0-2 — Thinking cap is only enforced as a fallback, and is checked wrongly
-- `ollama.ts`: the cap throws only when `!content && toolCalls.length === 0`. Models that emit a little content early (or a tool call after 40k chars) are never cut.
-- Cap is a **character** count (`LLM_THINKING_CHAR_CAP=8000`) but the same file shows turns reaching 59k, i.e. the guard either isn't hit (old run before the `.env` change) or content arrived first. No cap exists on the validator or planner path: those have no retry-without-thinking, so the error just skips the validator (`Validator ... skipped`).
-- `think: opts.think` (undefined) for the **validator and planner** means Ollama's default, which for qwen3.x is thinking **ON**. `.env` says "the validator still thinks", so this is by design, but it is uncapped in time, and the planner turn burned ~30k chars.
-- `num_predict` is never set, so nothing bounds output tokens at the server. Only an after-the-fact char check exists.
-
-### P0-3 — Free-pass video tools allow infinite loops
-- `VIDEO_ONLY_TOOLS` never increments `appSteps`. The prompt says "Always call `browser_stop_video` before the final JSON", and when the verdict is not yet produced the model repeats it.
-- `US-ACC-02`: 32 identical `browser_stop_video` calls (turns 20–52), each costing a full LLM round-trip plus a screenshot attempt. The only ceiling is `MAX_STEPS * 2 = 60` turns.
-- No repeated-identical-call detection exists anywhere.
-
-### P0-4 — Per-turn overhead multiplies the thinking cost
-- After **every** tool call, `captureLivePreview` fires an extra `browser_take_screenshot` (up to 2 attempts). That is an additional MCP round-trip per step purely for the dashboard preview.
-- Full accessibility snapshots (up to 60,000 chars) are appended each time; only the last 2 are kept, but `isSnapshot` requires `length >= 4000` and a name containing `snapshot` or a YAML-ish header. Results of `browser_evaluate`, `browser_find` or `browser_fill_form` (which embed a page snapshot in Playwright MCP's response) can slip through and stay in context, so prompt size reached 22–33k tokens (e.g. `US-EXP-01` 32,770).
-- Larger prompt = slower prompt eval and more thinking per turn, which compounds P0-1.
-
-### P1-1 — Form-validation scenarios are over-served by the generic prompt
-- The system prompt demands: video start, video chapter per AC, evidence from snapshot, console check, screenshot on bug, stop video, then JSON. For a form with 3 validation rules that is ~15 tool calls of ceremony; the model deliberates on each (is `show_actions` before navigate? what is the `filename`? which widget type?).
-- The brief mandates video ordering in prose; failure of these produces `No open pages available` errors the model then reasons about at length.
-- `sanitizeToolArgs` / `retryFillFormAsTextbox` patch symptoms of the model not knowing field types. The model never sees the accessibility roles up front because snapshots are pruned.
-
-### P1-2 — Executor and validator can disagree in costly ways
-- `mergeValidation` revises to FAILED on **any** FAILED/ISSUE step, any non-minor missed defect, or any evidence gap on a PASSED verdict. `US-ACC-02`: executor said "success", validator downgraded because the saved file was named `...-fail.png` (a filename heuristic, not evidence).
-- The validator sees only 1,500 chars per step (`MAX_DETAIL_CHARS`) while the executor saw up to 60k, so "evidence gap" findings are often artefacts of truncation, not real gaps.
-- The validator reads a trace, not the screenshots, so it cannot verify UI text — only whether the executor *quoted* it.
-
-### P1-3 — Context and budget accounting is inconsistent
-- `MAX_STEPS` is documented as "browser interactions", but a turn with several tool calls counts as one; hard cap is `MAX_STEPS * 2` turns. `.env.example` says 18, `.env` says 30, brief tells the model the number.
-- `num_ctx=131072` on a 12 GB GPU. The README recommends 32K. A 128K KV cache forces slower, partly CPU-offloaded inference regardless of prompt size; this likely explains multi-minute turns.
-- Executor is sequential (one scenario at a time) with a fresh `npx @playwright/mcp@latest` process per scenario: `@latest` makes each start do a network version check and makes runs non-reproducible.
-
-### P1-4 — Planner is a single giant call
-- Whole spec (up to 300k chars, `trace-lait.md` is 2,887 lines) is sent in one request with thinking default-on. Output JSON of 19k chars follows 30k chars of thinking. No retry, no chunking by epic, no per-scenario cap of ACs.
-
-### P2 — Hygiene / security
-- **Credentials committed**: `config/users.json` is tracked in git and contains real-looking passwords for several roles. Rotate them and move to untracked config or env.
-- `.env.example` and `.env` have drifted (`MAX_STEPS`, `LLM_THINKING_CHAR_CAP`), and `.env.example` still contains `OPEN_ROUTER_API_KEY=`, unused.
-- `events.jsonl` is 4.8 MB, appended token-by-token (every 200 ms flush) with no rotation; the dashboard SSE replays from it.
-- Untracked `debug-snap-before.txt` is stray; `init repo.md.bak` is committed.
-- `think` is a single global boolean for planner, executor and validator; they need different policies.
-- No unit tests for runner/ollama/validator logic (dashboard has tests; `src/` has none).
-
----
-
-## 4. Fix plan
-
-Ordered by effort-to-impact. Target: median turn < 15 s, thinking < 2k chars on form scenarios, no scenario > 5 min.
-
-### Phase 1 — Stop the bleeding (≈ 1 hour, config + small code)
-1. **Make `.env` authoritative.** Replace the `status.think = true` default with `config.runThink`; change the dashboard toggle to three explicit modes: *Executor think* (default off), *Validator think* (default on, capped), *Planner think* (default on, capped). Remove `opts.think ?? config.runThink` so a UI value cannot silently override unless the user flips it.
-2. **Hard server-side output bound.** Send `options.num_predict` (e.g. 1,500 when thinking off, 4,000 when on) on every `/api/chat`. Enforce the thinking char cap **unconditionally** (not only when `!content && !toolCalls`), at ~3,000 chars for executor, 8,000 for validator/planner. On cap: abort, retry once with `think:false`, in all three call sites (currently only the executor retries).
-3. **Per-tool repeat guard.** In `runScenario`, track consecutive identical `(tool,args)`; after 2 repeats return a synthetic tool result "already done — produce the final JSON now" and, after 3, force the verdict step. Count **video tools toward a separate cap** (e.g. max 6 total) instead of free.
-4. **Lower `OLLAMA_NUM_CTX` to 32768** (README's own guidance); add `keep_alive`.
-
-### Phase 2 — Cut per-turn cost (≈ half a day)
-5. **Move video bookkeeping out of the LLM.** The orchestrator calls `browser_start_video` before the loop and `browser_stop_video` after it; remove those tools (and `browser_video_show_actions`) from the tool list given to the model. Keep `browser_video_chapter` optional or have the orchestrator emit chapters from AC progress. This removes the stop_video loop class and ~6 turns/scenario.
-6. **Decouple the live preview.** Take the screenshot only on `navigate`, `click`, `fill_form`, `press_key`, throttled to ≥ 2 s, fire-and-forget (no `await` in the step path).
-7. **Prune by size, not name.** In `prune.ts`, stub *any* tool result > 4k chars older than the last 2 (skip only error text), and truncate fresh results to ~12k chars instead of 60k. Optionally strip the `### Page` snapshot section from `browser_fill_form`/`browser_click` results.
-8. **Pin the MCP version** (`@playwright/mcp@<x.y.z>`) and install once; spawn the process directly with `node` instead of `npx` on every scenario.
-
-### Phase 3 — Improve accuracy and the prompt (≈ 1 day)
-9. **Scenario-type prompt profiles.** Classify each scenario at planning time (`validation`, `navigation`, `permission`, `crud`) and give the executor a short recipe: for form validation, "snapshot once, submit empty, snapshot, quote error text, fill invalid, quote error, done". Drop the mandatory video/chapter ceremony from the prompt entirely (see 5).
-10. **Cache the form map.** After the first snapshot, extract a compact list of `role / name / ref` for interactive elements (≤ 40 lines) and keep that in the prompt instead of the full tree. This removes most of the "which widget is this" deliberation and the `fill_form` type retries.
-11. **Make the validator evidence-aware.** Pass the *full* text of the last two snapshots and the final screenshot caption/OCR (or the already-extracted AC quotes), raise `MAX_DETAIL_CHARS`, and drop the filename-based heuristics. Require the executor's JSON to include a verbatim `evidence` quote per AC so the validator checks substring presence deterministically; only fall back to the LLM validator when a quote is missing.
-12. **Chunk the planner by epic/section**, one call per epic with a strict per-scenario AC cap, thinking off, JSON-schema `format` in the Ollama request for guaranteed-parseable output.
-
-### Phase 4 — Observability and hygiene (≈ half a day)
-13. Log per-turn `thinkingChars`, `promptTokens`, `latencyMs`, and tool name to `run-report.json` trace entries, and show a "slow turn" badge in the dashboard.
-14. Rotate `events.jsonl` per run; stop writing `thinkingDelta` to disk (stream only to SSE, store counts).
-15. Rotate the credentials in `config/users.json`, remove them from git history, load from untracked `users.local.json`; sync `.env.example`; delete stray files.
-16. Add unit tests for `pruneSnapshots`, the repeat guard, the thinking cap, `mergeValidation`, and `normalizeVerdict`.
-
-### Success metrics
-| Metric | Today | Target |
+| | Before | After |
 |---|---|---|
-| Turns > 10k thinking chars | 6% | 0% (cap enforced) |
-| Form-validation scenario wall time | 190–1030 s | < 180 s |
-| Identical consecutive tool calls | up to 32 | max 2 |
-| Prompt tokens at turn 20 | 22–33k | < 12k |
-| Validator-only downgrades with no log evidence | observed | 0 |
+| Who clicks | LLM via MCP tool calls | Deterministic wrapper |
+| LLM calls / scenario | 15–55 turns + validator | 1–2 (0 on cached rerun) |
+| Verdict | LLM-written, LLM-validated | Computed from assertion results |
+| Thinking | UI forced ON, uncapped | OFF by default, hard cap + `num_predict` |
+| Video | LLM must call start/stop (32× loop seen) | Context `recordVideo`, LLM never sees it |
+| Context | 22–33k tokens, `num_ctx` 131072 | ~700-token prompt (fixture; real pages larger), `num_ctx` 32768 |
+| Rerun | Full cost again | Replay saved plan, no LLM |
 
----
+## 2. Audit findings and status
 
-## 5. Caveats
-- Numbers above come from the logs currently in `artifacts/`, which include runs made before the latest uncommitted edits to `runner.ts`, `config.ts` and `validator.ts` (`git status` shows them modified). Re-run after Phase 1 to get a clean baseline.
-- I did not run the agent; findings are from code and recorded logs. The exact reason for each 20k+ turn (UI toggle vs. validator/planner default thinking) should be confirmed by logging `body.think` per request (Phase 4, item 13).
+| # | Sev | Finding | Fix | Status |
+|---|---|---|---|---|
+| 1 | P0 | UI `think=true` overrode `.env` thinking-off | Server default from `config.runThink`; planner/validator `think:false` default | Done |
+| 2 | P0 | Thinking cap conditional; no `num_predict`; only executor retried | Cap unconditional; `num_predict`; `chatSafe()` retries `think:false` in every path | Done |
+| 3 | P0 | 32× `browser_stop_video` loop; video tools free | Repeat guard + video cap (legacy); video owned by code (new) | Done |
+| 4 | P0 | Screenshot per call, 33k-token prompts, 128K ctx | New engine: no MCP, ~700-token prompt (fixture; real pages larger); `num_ctx` 32768; `keep_alive` | Done |
+| 5 | P1 | Generic ceremony prompt, widget-type guessing | Plan DSL + role inference + locator fallback chain (`fill` prefers label/placeholder) | Done |
+| 6 | P1 | Validator saw 1.5k chars, downgraded on filename | Verdict computed from recorded assertions; validator unused in default mode | Done |
+| 7 | P1 | Planner: giant call, thinking on | `think` off, `format:"json"`, bounded output | Partial — not yet chunked per epic |
+| 8 | P1 | `npx @latest` per scenario | `playwright` is a dependency (^1.65.2, not exact-pinned; legacy MCP path still `@latest`), one shared browser, context per scenario | Done |
+| 9 | P2 | Credentials committed | `config/users.local.json` preferred + git-ignored | **You must rotate the passwords and purge history** (not done: would rewrite history) |
+| 10 | P2 | No tests for `src/` | `src/exec/__tests__` (14 tests incl. e2e on local fixture) | Done |
+
+## 3. New architecture
+
+| Module | Role | LLM? |
+|---|---|---|
+| `exec/dsl.ts` | Strict step schema (`PLAN_JSON_SCHEMA` → Ollama `format`) + `validatePlan` (reject unknown ops, infer roles, drop bad `expectText` targets, require `acId`) | no |
+| `exec/observe.ts` | Page map: role / name / flags, alerts, headings | no |
+| `exec/brain.ts` | Plan / re-plan prompts, 1 retry with validator errors, AC coverage gate | **yes (only place)** |
+| `exec/driver.ts` | Context-per-scenario, locator chain, `executeStep`, video, console/5xx capture | no |
+| `exec/auth.ts` | Generic login + cached `storageState` per persona | no |
+| `exec/verdict.ts` | `computeVerdict` (pure function) | no |
+| `exec/runScripted.ts` | Orchestration, plan cache, dashboard events (same contract) | no |
+
+DSL: actions `goto fill click select check press`; assertions `expectVisible expectHidden expectText expectUrl expectValue expectCount expectEnabled` (each carries `acId` + severity); control `checkpoint`.
+
+## 4. Measured (live smoke, local form fixture, real model)
+
+| Run | Result | LLM calls | Wall time |
+|---|---|---|---|
+| Cold, model load | — | 2 | 268 s (model load dominated) |
+| Warm, fresh plan | PASSED, 3/3 AC | 1 | 27 s |
+| Cached plan | PASSED, 3/3 AC | **0** | **1.9 s** |
+| Previous agent (real app, login, multi-page) | FAILED/BLOCKED | 14–55 turns | 190–1033 s |
+
+**Not like-for-like:** the new numbers are a 3-field local fixture with no login; the old numbers are real-app scenarios. Expect larger prompts (60-element maps) and longer runs on real pages.
+
+## 5. Known limits (honest list)
+
+- The 9B model sometimes omits an AC in the plan even after one corrective retry → verdict `NEEDS_CLARIFICATION` (not a false pass). Not cached. Next step: a "gap-fill" call for missing ACs only, or a larger model for planning.
+- Plan quality was the main failure source in testing: the model asserted text on an input (false FAIL). Mitigated deterministically (target dropped → page-level text check, plus fallback in the driver), but expect more such cases on real apps — review `artifacts/plans/*.json` after the first run.
+- Not yet run against the real trace-lait app (needs your credentials/network); login is a generic heuristic and may need a per-app recipe.
+- Planner (spec → scenarios) is still a single call; chunk per epic for large specs.
+- Parallel scenario execution is possible (context-per-scenario) but not enabled: one local GPU serialises LLM calls; only worthwhile for cached replays.
+- Dashboard toggle still shows one "Thinking" switch; it no longer affects the deterministic executor.
+- Run tests from PowerShell/cmd, not Git Bash (drive-letter case breaks vitest on Windows).
+
+- Only PASSED plans are cached (a FAILED plan could be a plan-quality false failure). Still review `artifacts/plans/*.json` before trusting them.
+- **False passes are possible**: with no validator, a weak assertion (e.g. `expectVisible` on the submit button) can pass an AC. Next: gate that quoted text in an AC must appear in an assertion `value`.
+- Repair and checkpoint paths are implemented but have no test and no live exercise.
+- `.env` `OLLAMA_NUM_CTX` was lowered to 32768 in this workspace; other machines must do the same.
+
+## 6. Next steps
+
+1. Run `po-agent run` on trace-lait, review generated `artifacts/plans/`, commit the good ones.
+2. Rotate credentials in `config/users.json`; move to `users.local.json`.
+3. Add gap-fill call + per-epic planner chunking.
+4. Add `expectNoConsoleErrors` / network assertions and a per-app login recipe if the heuristic fails.
