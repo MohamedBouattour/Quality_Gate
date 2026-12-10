@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>PO-Agent QA — Sprint QA Board</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      theme: {
+        extend: {
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-md": "1rem",
+            "space-xs": "0.25rem",
+            "gutter": "1rem",
+            "margin": "1.5rem",
+            "space-xl": "2rem",
+            "space-lg": "1.5rem",
+            "space-sm": "0.5rem"
+          },
+          "fontFamily": {
+            "sans": ["Inter", "sans-serif"],
+            "mono": ["JetBrains Mono", "monospace"],
+            "label-lg": ["Inter"],
+            "label-md": ["Inter"],
+            "headline-lg": ["Inter"],
+            "headline-md": ["Inter"],
+            "headline-sm": ["Inter"],
+            "body-lg": ["Inter"],
+            "body-sm": ["Inter"],
+            "body-md": ["Inter"],
+            "label-sm": ["Inter"],
+            "mono-sm": ["JetBrains Mono"],
+            "mono-md": ["JetBrains Mono"],
+            "title-md": ["Inter"]
+          },
+          "fontSize": {
+            "label-lg": ["13px", { "lineHeight": "18px", "fontWeight": "500" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "body-sm": ["12px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "body-md": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "mono-sm": ["11px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "mono-md": ["12px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "title-md": ["15px", { "lineHeight": "20px", "letterSpacing": "-0.005em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: rgba(15, 23, 42, 0.15);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="bg-[#f6f7f9] text-slate-900 font-sans antialiased min-h-screen relative overflow-x-hidden selection:bg-indigo-100 selection:text-indigo-900">
+<!-- 1. Slim Sticky Header (TopNavBar) -->
+<header class="sticky top-0 w-full z-50 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-sm">
+<div class="flex items-center justify-between w-full px-margin py-space-sm max-w-full mx-auto">
+<!-- Left: App Mark + Brand + Subtitle -->
+<div class="flex items-center gap-space-md">
+<div class="w-9 h-9 rounded-lg bg-[#4f46e5] flex items-center justify-center shadow-sm">
+<span class="material-symbols-outlined text-white text-lg">monitoring</span>
+</div>
+<div class="flex flex-col">
+<div class="flex items-center gap-space-sm">
+<span class="text-title-md font-title-md text-slate-900 tracking-tight font-bold">PO-Agent QA</span>
+<span class="px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-[#4f46e5] font-mono-sm text-mono-sm font-medium">LIVE</span>
+</div>
+<span class="font-mono-sm text-mono-sm text-slate-500">Sprint QA Board · run #a41f · started 14:02:11</span>
+</div>
+</div>
+<!-- Right: 4 Compact Stat Chips + Running UAT Pill + Trailing Actions -->
+<div class="flex items-center gap-space-sm">
+<div class="hidden xl:flex items-center gap-space-sm">
+<!-- Model Chip -->
+<div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200">
+<span class="font-label-sm text-label-sm text-slate-500">Model</span>
+<span class="font-mono-sm text-mono-sm text-slate-900 font-medium">qwen3.5:9b</span>
+</div>
+<!-- Pass Rate Chip -->
+<div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200">
+<span class="font-label-sm text-label-sm text-emerald-700">Pass rate</span>
+<span class="font-mono-sm text-mono-sm text-[#10b981] font-semibold">78%</span>
+</div>
+<!-- Spec Compat Chip -->
+<div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200">
+<span class="font-label-sm text-label-sm text-indigo-700">Spec compat</span>
+<span class="font-mono-sm text-mono-sm text-[#4f46e5] font-semibold">84</span>
+</div>
+<!-- Critical Blockers Chip -->
+<div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-red-50 border border-red-200">
+<span class="font-label-sm text-label-sm text-red-700">Critical blockers</span>
+<span class="font-mono-sm text-mono-sm text-[#ef4444] font-semibold">2</span>
+</div>
+</div>
+<!-- Live Status Pill -->
+<div class="flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200" id="live-status-pill">
+<span class="relative flex h-2 w-2">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#10b981] opacity-75"></span>
+<span class="relative inline-flex rounded-full h-2 w-2 bg-[#10b981]"></span>
+</span>
+<span class="font-label-md text-label-md text-emerald-700 font-medium">Running UAT</span>
+</div>
+<div class="h-5 w-px bg-slate-200 mx-1"></div>
+<!-- Trailing Icon Actions -->
+<button aria-label="Settings" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors duration-150 active:scale-95" type="button">
+<span class="material-symbols-outlined text-lg">settings</span>
+</button>
+<button aria-label="Notifications" class="relative p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors duration-150 active:scale-95" type="button">
+<span class="material-symbols-outlined text-lg">notifications</span>
+<span class="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#ef4444]"></span>
+</button>
+</div>
+</div>
+</header>
+<!-- Main Workspace Container (1440px max-w) -->
+<main class="relative z-10 max-w-[1440px] mx-auto px-margin py-space-md space-y-space-md">
+<!-- 2. Command Bar -->
+<section class="bg-white border border-[#e2e8f0] shadow-sm rounded-xl px-space-md py-space-sm flex flex-wrap items-center justify-between gap-space-sm">
+<div class="flex flex-wrap items-center gap-space-sm">
+<!-- Spec File Dropdown -->
+<div class="relative flex items-center">
+<span class="material-symbols-outlined text-slate-400 text-base absolute left-2.5 pointer-events-none">description</span>
+<select aria-label="Spec file" class="pl-8 pr-8 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-900 font-mono-md text-mono-md focus:border-[#4f46e5] focus:ring-1 focus:ring-[#4f46e5] outline-none cursor-pointer">
+<option selected="" value="sample-spec.md">sample-spec.md</option>
+<option value="checkout-v2.spec.md">checkout-v2.spec.md</option>
+<option value="auth-oauth.spec.md">auth-oauth.spec.md</option>
+</select>
+</div>
+<!-- Headless / Headed Segmented Toggle -->
+<div aria-label="Browser mode" class="flex items-center p-0.5 rounded-lg bg-slate-100 border border-slate-200" role="group">
+<button class="mode-toggle px-3 py-1 rounded-md font-label-md text-label-md bg-white text-slate-900 shadow-sm transition-colors" data-mode="headless" type="button">
+            Headless
+          </button>
+<button class="mode-toggle px-3 py-1 rounded-md font-label-md text-label-md text-slate-500 hover:text-slate-900 transition-colors" data-mode="headed" type="button">
+            Headed
+          </button>
+</div>
+<!-- Primary Run UAT Button -->
+<button class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#4f46e5] hover:bg-indigo-700 text-white font-label-md text-label-md shadow-sm active:scale-95 transition-all" id="run-uat-btn" type="button">
+<span class="material-symbols-outlined text-base">play_arrow</span>
+<span>Run UAT</span>
+</button>
+<!-- Secondary Plan & Stop Buttons -->
+<button class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 font-label-md text-label-md hover:bg-slate-50 hover:border-slate-300 transition-colors active:scale-95" type="button">
+<span class="material-symbols-outlined text-base text-[#4f46e5]">psychology</span>
+<span>Plan</span>
+</button>
+<button class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-[#ef4444] hover:border-red-200 hover:bg-red-50/50 font-label-md text-label-md transition-colors active:scale-95" id="stop-uat-btn" type="button">
+<span class="material-symbols-outlined text-base">stop_circle</span>
+<span>Stop</span>
+</button>
+</div>
+<!-- Right: Backlog Count Chip -->
+<div class="flex items-center gap-space-sm">
+<span class="font-label-sm text-label-sm text-slate-500">Sprint Backlog</span>
+<span class="px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 font-mono-sm text-mono-sm text-slate-700 font-medium">16 scenarios</span>
+</div>
+</section>
+<!-- 3. Main Content Grid (12-col) -->
+<section class="grid grid-cols-12 gap-gutter">
+<!-- Left Top: Live Browser Preview (span 8) -->
+<div class="col-span-12 lg:col-span-8 bg-white border border-[#e2e8f0] shadow-sm rounded-xl p-space-md flex flex-col gap-space-sm relative">
+<!-- Panel Header with Drag Handle -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-[#4f46e5] text-base">captive_portal</span>
+<h2 class="font-title-md text-title-md text-slate-900">Live browser preview</h2>
+<span class="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 font-mono-sm text-mono-sm text-emerald-700">1440×900</span>
+</div>
+<div class="flex items-center gap-2 text-slate-500">
+<span class="font-mono-sm text-mono-sm">SCN-04 · step 4/7</span>
+<span class="material-symbols-outlined text-base opacity-50 cursor-grab">drag_indicator</span>
+</div>
+</div>
+<!-- Browser Chrome Frame -->
+<div class="rounded-lg border border-slate-200 bg-white overflow-hidden flex flex-col shadow-sm">
+<!-- Browser Top Bar -->
+<div class="flex items-center justify-between px-3 py-2 bg-slate-100 border-b border-slate-200">
+<div class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-full bg-[#ef4444]"></span>
+<span class="w-2.5 h-2.5 rounded-full bg-[#f59e0b]"></span>
+<span class="w-2.5 h-2.5 rounded-full bg-[#10b981]"></span>
+</div>
+<div class="flex-1 max-w-md mx-4 px-3 py-1 rounded-md bg-white border border-slate-200 flex items-center gap-2">
+<span class="material-symbols-outlined text-[#10b981] text-xs">lock</span>
+<span class="font-mono-sm text-mono-sm text-slate-600 truncate">https://staging.app.internal/checkout</span>
+</div>
+<div class="flex items-center gap-1.5 text-slate-400">
+<span class="material-symbols-outlined text-sm">refresh</span>
+</div>
+</div>
+<!-- Rendered E-Commerce Checkout Webpage Frame -->
+<div class="p-space-md bg-slate-50/70 grid grid-cols-12 gap-space-md relative">
+<!-- Checkout Form (Left 7 cols) -->
+<div class="col-span-7 space-y-3">
+<div class="flex items-center justify-between">
+<span class="font-title-md text-title-md text-slate-900">Checkout</span>
+<span class="font-mono-sm text-mono-sm text-slate-500">Order #ORD-8821</span>
+</div>
+<!-- Shipping Address -->
+<div class="p-3 rounded-lg bg-white border border-slate-200 space-y-2 shadow-sm">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-slate-900">Shipping Details</span>
+<span class="font-label-sm text-label-sm text-[#10b981] font-medium">Verified</span>
+</div>
+<div class="grid grid-cols-2 gap-2">
+<div class="px-2.5 py-1.5 rounded bg-slate-50 border border-slate-200 font-body-sm text-body-sm text-slate-700">Alex Rivera</div>
+<div class="px-2.5 py-1.5 rounded bg-slate-50 border border-slate-200 font-body-sm text-body-sm text-slate-700">alex@acme.dev</div>
+</div>
+</div>
+<!-- Promo Code Input -->
+<div class="p-3 rounded-lg bg-white border border-slate-200 space-y-2 shadow-sm">
+<span class="font-label-md text-label-md text-slate-900">Promo Code</span>
+<div class="flex items-center gap-2">
+<input class="flex-1 px-2.5 py-1.5 rounded bg-white border border-indigo-300 font-mono-md text-mono-md text-[#4f46e5] font-medium outline-none" readonly="" type="text" value="SAVE15"/>
+<button class="px-3 py-1.5 rounded bg-slate-100 border border-slate-200 font-label-md text-label-md text-slate-700 hover:bg-slate-200 transition-colors" type="button">Apply</button>
+</div>
+<p class="font-mono-sm text-mono-sm text-[#10b981]">✓ AC-3: -15% discount applied (-$24.00)</p>
+</div>
+</div>
+<!-- Order Summary (Right 5 cols) -->
+<div class="col-span-5 p-3 rounded-lg bg-white border border-slate-200 shadow-sm flex flex-col justify-between space-y-3">
+<div class="space-y-2">
+<span class="font-label-md text-label-md text-slate-900">Order Summary</span>
+<div class="flex justify-between font-body-sm text-body-sm text-slate-600">
+<span>Pro Mechanical Keyboard</span>
+<span class="font-mono-sm text-mono-sm text-slate-900">$160.00</span>
+</div>
+<div class="flex justify-between font-body-sm text-body-sm text-[#10b981]">
+<span>Promo (SAVE15)</span>
+<span class="font-mono-sm text-mono-sm">-$24.00</span>
+</div>
+<div class="border-t border-slate-200 pt-2 flex justify-between font-title-md text-title-md text-slate-900">
+<span>Total</span>
+<span class="font-mono-md text-mono-md">$136.00</span>
+</div>
+</div>
+<!-- Complete Order Button with AI Cursor & Highlight Ring -->
+<div class="relative">
+<button class="w-full py-2 rounded-lg bg-[#4f46e5] text-white font-label-lg text-label-lg font-semibold ring-2 ring-[#4f46e5] ring-offset-2 ring-offset-white transition-all shadow-sm" type="button">
+                  Complete Order
+                </button>
+<!-- AI Agent Cursor Overlay -->
+<div class="absolute -bottom-3 -right-2 flex items-center gap-1 pointer-events-none">
+<span class="material-symbols-outlined text-[#4f46e5] text-xl drop-shadow">near_me</span>
+<span class="px-1.5 py-0.5 rounded bg-[#4f46e5] text-white font-mono-sm text-mono-sm shadow-sm">AI: click</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Right Top: Agent Thinking & Output Console (span 4) -->
+<div class="col-span-12 lg:col-span-4 bg-white border border-[#e2e8f0] shadow-sm rounded-xl p-space-md flex flex-col justify-between gap-space-sm">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-[#4f46e5] text-base">terminal</span>
+<h2 class="font-title-md text-title-md text-slate-900">Agent thinking &amp; output</h2>
+</div>
+<span class="material-symbols-outlined text-base text-slate-400 opacity-60 cursor-grab">drag_indicator</span>
+</div>
+<!-- Streaming Console Output -->
+<div class="flex-1 rounded-lg bg-slate-50 border border-slate-200 p-3 font-mono-sm text-mono-sm space-y-2.5 overflow-y-auto max-h-64 custom-scrollbar">
+<div class="flex items-center gap-2">
+<span class="px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-[#4f46e5] font-mono-sm text-mono-sm font-medium">PLAN</span>
+<span class="text-slate-600">Target: #checkout-flow (AC-3)</span>
+</div>
+<p class="text-slate-600 leading-relaxed">
+            Verifying AC-3: promo code discount calculation...
+          </p>
+<div class="flex items-center gap-2 pt-1">
+<span class="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-700 font-mono-sm text-mono-sm font-medium">EXECUTE</span>
+<span class="text-slate-900 font-medium">DOM action #44</span>
+</div>
+<p class="text-slate-800 leading-relaxed">
+            Clicking <span class="text-[#4f46e5] font-medium">#apply-coupon</span> -&gt; expecting -15% subtotal
+          </p>
+<p class="text-[#10b981] font-medium leading-relaxed">
+            ✓ Subtotal updated: $160.00 -&gt; $136.00
+          </p>
+<p class="text-slate-600 leading-relaxed flex items-center gap-1">
+<span>Focusing <span class="text-[#4f46e5] font-medium">button[type="submit"]</span> ("Complete Order")</span>
+<span class="inline-block w-1.5 h-3.5 bg-[#4f46e5] animate-pulse"></span>
+</p>
+</div>
+<!-- Token Counters Footer -->
+<div class="flex items-center justify-between pt-1 border-t border-slate-200 font-mono-sm text-mono-sm text-slate-500">
+<span>stream: active</span>
+<span>1,420 tok · 42.8 tok/s</span>
+</div>
+</div>
+<!-- Left Bottom: Live Activity Event Feed (span 8) -->
+<div class="col-span-12 lg:col-span-8 bg-white border border-[#e2e8f0] shadow-sm rounded-xl p-space-md space-y-space-sm">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-[#10b981] text-base">timeline</span>
+<h2 class="font-title-md text-title-md text-slate-900">Live activity</h2>
+</div>
+<span class="font-mono-sm text-mono-sm text-slate-500">auto-scroll · 4 events</span>
+</div>
+<div class="divide-y divide-slate-100">
+<!-- Newest Event Highlighted -->
+<div class="flex items-center justify-between py-2 px-2.5 rounded-lg bg-slate-50 border border-slate-200/60">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-[#4f46e5] text-base">photo_camera</span>
+<span class="font-body-md text-body-md text-slate-900 font-medium">DOM snapshot #44</span>
+<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-[#4f46e5] border border-indigo-200 font-mono-sm text-mono-sm">SCN-04</span>
+</div>
+<span class="font-mono-sm text-mono-sm text-slate-500">14:04:52.104</span>
+</div>
+<div class="flex items-center justify-between py-2 px-2.5 hover:bg-slate-50 rounded-lg transition-colors">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-slate-400 text-base">videocam</span>
+<span class="font-body-md text-body-md text-slate-600">frame captured</span>
+<span class="font-mono-sm text-mono-sm text-slate-400">1440x900@60fps</span>
+</div>
+<span class="font-mono-sm text-mono-sm text-slate-500">14:04:50.882</span>
+</div>
+<div class="flex items-center justify-between py-2 px-2.5 hover:bg-slate-50 rounded-lg transition-colors">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-[#ef4444] text-base">error</span>
+<span class="font-body-md text-body-md text-[#ef4444] font-medium">AC-3 assertion failed</span>
+<span class="px-1.5 py-0.5 rounded bg-red-50 text-[#ef4444] border border-red-200 font-mono-sm text-mono-sm">SCN-03</span>
+</div>
+<span class="font-mono-sm text-mono-sm text-slate-500">14:04:19.410</span>
+</div>
+<div class="flex items-center justify-between py-2 px-2.5 hover:bg-slate-50 rounded-lg transition-colors">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-[#10b981] text-base">check_circle</span>
+<span class="font-body-md text-body-md text-slate-800">scenario-2 PASSED</span>
+<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono-sm text-mono-sm">SCN-02</span>
+</div>
+<span class="font-mono-sm text-mono-sm text-slate-500">14:03:45.019</span>
+</div>
+</div>
+</div>
+<!-- Right Bottom: Pass Rate Ring & Severity Legend (span 4) -->
+<div class="col-span-12 lg:col-span-4 bg-white border border-[#e2e8f0] shadow-sm rounded-xl p-space-md flex items-center justify-between gap-space-md">
+<!-- Mini SVG Progress Ring -->
+<div class="flex items-center gap-space-md">
+<div class="relative w-20 h-20 flex items-center justify-center">
+<svg class="w-20 h-20 -rotate-90" viewbox="0 0 80 80">
+<circle class="text-slate-200" cx="40" cy="40" fill="none" r="32" stroke="currentColor" stroke-width="6"></circle>
+<circle class="text-[#10b981]" cx="40" cy="40" fill="none" r="32" stroke="currentColor" stroke-dasharray="201" stroke-dashoffset="44" stroke-linecap="round" stroke-width="6"></circle>
+</svg>
+<span class="absolute font-headline-sm text-headline-sm text-slate-900">78%</span>
+</div>
+<div class="flex flex-col">
+<span class="font-title-md text-title-md text-slate-900">Pass Rate</span>
+<span class="font-mono-sm text-mono-sm text-slate-500">12 / 16 passed</span>
+</div>
+</div>
+<!-- Compact Severity Legend -->
+<div class="space-y-1.5 border-l border-slate-200 pl-space-md">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-[#ef4444]"></span>
+<span class="font-label-sm text-label-sm text-slate-600">CRITICAL</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-[#4f46e5]"></span>
+<span class="font-label-sm text-label-sm text-slate-600">MAJOR</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-slate-400"></span>
+<span class="font-label-sm text-label-sm text-slate-600">MINOR</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-[#f59e0b]"></span>
+<span class="font-label-sm text-label-sm text-slate-600">SPEC AMBIGUOUS</span>
+</div>
+</div>
+</div>
+</section>
+<!-- 4. Full-Width 5-Column Kanban Board -->
+<section class="space-y-space-sm">
+<div class="flex items-center justify-between">
+<h2 class="font-title-md text-title-md text-slate-900">Sprint QA Scenarios</h2>
+<span class="font-mono-sm text-mono-sm text-slate-500">5 columns · 16 total</span>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-gutter items-start">
+<!-- Column 1: In Testing (2) -->
+<div class="bg-slate-100/80 border border-slate-200 rounded-xl p-3 space-y-2.5">
+<div class="flex items-center justify-between pb-1">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-[#f59e0b] animate-pulse"></span>
+<span class="font-label-lg text-label-lg text-slate-900 font-semibold">In Testing</span>
+</div>
+<span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono-sm text-mono-sm text-slate-600">2</span>
+</div>
+<!-- Card SCN-04 (Active Spinner) -->
+<article class="p-3 rounded-lg bg-white border border-indigo-300 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer space-y-2">
+<div class="flex items-center justify-between">
+<span class="font-mono-sm text-mono-sm text-[#4f46e5] font-medium">SCN-04</span>
+<span class="material-symbols-outlined text-[#f59e0b] text-sm animate-spin">progress_activity</span>
+</div>
+<h3 class="font-label-md text-label-md text-slate-900 leading-snug">Checkout Promo Code Validation</h3>
+<div class="flex items-center justify-between pt-1">
+<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-[#4f46e5] border border-indigo-200 font-label-sm text-label-sm">MAJOR</span>
+<div class="flex items-center gap-2">
+<span class="font-mono-sm text-mono-sm text-slate-600">92%</span>
+<span class="px-1.5 py-0.5 rounded bg-slate-100 font-mono-sm text-mono-sm text-slate-600">0:14</span>
+<span class="w-5 h-5 rounded-full bg-indigo-100 text-[#4f46e5] flex items-center justify-center font-label-sm text-label-sm font-semibold">AR</span>
+</div>
+</div>
+</article>
+<!-- Card SCN-07 -->
+<article class="p-3 rounded-lg bg-white border border-[#e2e8f0] shadow-sm hover:shadow-md hover:border-slate-300 hover:-translate-y-0.5 transition-all cursor-pointer space-y-2">
+<div class="flex items-center justify-between">
+<span class="font-mono-sm text-mono-sm text-slate-500">SCN-07</span>
+<span class="font-mono-sm text-mono-sm text-[#f59e0b] font-medium">running</span>
+</div>
+<h3 class="font-label-md text-label-md text-slate-900 leading-snug">OAuth2 Token Refresh Flow</h3>
+<div class="flex items-center justify-between pt-1">
+<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-[#4f46e5] border border-indigo-200 font-label-sm text-label-sm">MAJOR</span>
+<div class="flex items-center gap-2">
+<span class="font-mono-sm text-mono-sm text-slate-600">88%</span>
+<span class="px-1.5 py-0.5 rounded bg-slate-100 font-mono-sm text-mono-sm text-slate-600">0:09</span>
+<span class="w-5 h-5 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center font-label-sm text-label-sm font-semibold">MK</span>
+</div>
+</div>
+</article>
+</div>
+<!-- Column 2: Queued (3) -->
+<div class="bg-slate-100/80 border border-slate-200 rounded-xl p-3 space-y-2.5">
+<div class="flex items-center justify-between pb-1">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-slate-400"></span>
+<span class="font-label-lg text-label-lg text-slate-900 font-semibold">Queued</span>
+</div>
+<span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono-sm text-mono-sm text-slate-600">3</span>
+</div>
+<article class="p-3 rounded-lg bg-white border border-[#e2e8f0] shadow-sm hover:shadow-md hover:border-slate-300 hover:-translate-y-0.5 transition-all cursor-pointer space-y-2">
+<span class="font-mono-sm text-mono-sm text-slate-500">SCN-08</span>
+<h3 class="font-label-md text-label-md text-slate-900 leading-snug">Cart Quantity Edge Cases</h3>
+<div class="flex items-center justify-between pt-1">
+<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-label-sm text-label-sm">MINOR</span>
+<div class="flex items-center gap-2">
+<span class="font-mono-sm text-mono-sm text-slate-600">85%</span>
+<span class="px-1.5 py-0.5 rounded bg-slate-100 font-mono-sm text-mono-sm text-slate-600">0:00</span>
+<span class="w-5 h-5 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center font-label-sm text-label-sm font-semibold">AR</span>
+</div>
+</div>
+</article>
+<article class="p-3 rounded-lg bg-white border border-[#e2e8f0] shadow-sm hover:shadow-md hover:border-slate-300 hover:-translate-y-0.5 transition-all cursor-pointer space-y-2">
+<span class="font-mono-sm text-mono-sm text-slate-500">SCN-09</span>
+<h3 class="font-label-md text-label-md text-slate-900 leading-snug">Mobile Nav Drawer Trap</h3>
+<div class="flex items-center justify-between pt-1">
+<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-[#4f46e5] border border-indigo-200 font-label-sm text-label-sm">MAJOR</span>
+<div class="flex items-center gap-2">
+<span class="font-mono-sm text-mono-sm text-slate-600">81%</span>
+<span class="px-1.5 py-0.5 rounded bg-slate-100 font-mono-sm text-mono-sm text-slate-600">0:00</span>
+<span class="w-5 h-5 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center font-label-sm text-label-sm font-semibold">JL</span>
+</div>
+</div>
+</article>
+<article class="p-3 rounded-lg bg-white border border-[#e2e8f0] shadow-sm hover:shadow-md hover:border-slate-300 hover:-translate-y-0.5 transition-all cursor-pointer space-y-2">
+<span class="font-mono-sm text-mono-sm text-slate-500">SCN-10</span>
+<h3 class="font-label-md text-label-md text-slate-900 leading-snug">Invoice PDF Export</h3>
+<div class="flex items-center justify-between pt-1">
+<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-label-sm text-label-sm">MINOR</span>
+<div class="flex items-center gap-2">
+<span class="font-mono-sm text-mono-sm text-slate-600">90%</span>
+<span class="px-1.5 py-0.5 rounded bg-slate-100 font-mono-sm text-mono-sm text-slate-600">0:00</span>
+<span class="w-5 h-5 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center font-label-sm text-label-sm font-semibold">MK</span>
+</div>
+</div>
+</article>
+</div>
+<!-- Column 3: Failed (4, sorted CRITICAL->MINOR with red left border) -->
+<div class="bg-slate-100/80 border border-slate-200 rounded-xl p-3 space-y-2.5">
+<div class="flex items-center justify-between pb-1">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-[#ef4444]"></span>
+<span class="font-label-lg text-label-lg text-slate-900 font-semibold">Failed</span>
+</div>
+<span class="px-1.5 py-0.5 rounded bg-red-50 border border-red-200 font-mono-sm text-mono-sm text-[#ef4444] font-medium">4</span>
+</div>
+<article class="p-3 rounded-lg bg-white border border-[#e2e8f0] border-l-2 border-l-[#ef4444] shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer space-y-2">
+<span class="font-mono-sm text-mono-sm text-[#ef4444] font-medium">SCN-03</span>
+<h3 class="font-label-md text-label-md text-slate-900 leading-snug">Double-Charge on Retry</h3>
+<div class="flex items-center justify-between pt-1">
+<span class="px-1.5 py-0.5 rounded bg-red-50 text-[#ef4444] border border-red-200 font-label-sm text-label-sm">CRITICAL</span>
+<div class="flex items-center gap-2">
+<span class="font-mono-sm text-mono-sm text-slate-600">94%</span>
+<span class="px-1.5 py-0.5 rounded bg-slate-100 font-mono-sm text-mono-sm text-slate-600">0:22</span>
+<span class="w-5 h-5 rounded-full bg-red-50 text-[#ef4444] flex items-center justify-center font-label-sm text-label-sm font-semibold">AR</span>
+</div>
+</div>
+</article>
+<article class="p-3 rounded-lg bg-white border border-[#e2e8f0] border-l-2 border-l-[#ef4444] shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer space-y-2">
+<span class="font-mono-sm text-mono-sm text-slate-500">SCN-05</span>
+<h3 class="font-label-md text-label-md text-slate-900 leading-snug">Tax Calculation Rounding</h3>
+<div class="flex items-center justify-between pt-1">
+<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-[#4f46e5] border border-indigo-200 font-label-sm text-label-sm">MAJOR</span>
+<div class="flex items-center gap-2">
+<span class="font-mono-sm text-mono-sm text-slate-600">79%</span>
+<span class="px-1.5 py-0.5 rounded bg-slate-100 font-mono-sm text-mono-sm text-slate-600">0:18</span>
+<span class="w-5 h-5 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center font-label-sm text-label-sm font-semibold">JL</span>
+</div>
+</div>
+</article>
+<article class="p-3 rounded-lg bg-white border border-[#e2e8f0] border-l-2 border-l-[#ef4444] shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer space-y-2">
+<span class="font-mono-sm text-mono-sm text-slate-500">SCN-11</span>
+<h3 class="font-label-md text-label-md text-slate-900 leading-snug">Empty State Copy Mismatch</h3>
+<div class="flex items-center justify-between pt-1">
+<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-label-sm text-label-sm">MINOR</span>
+<div class="flex items-center gap-2">
+<span class="font-mono-sm text-mono-sm text-slate-600">76%</span>
+<span class="px-1.5 py-0.5 rounded bg-slate-100 font-mono-sm text-mono-sm text-slate-600">0:11</span>
+<span class="w-5 h-5 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center font-label-sm text-label-sm font-semibold">MK</span>
+</div>
+</div>
+</article>
+<article class="p-3 rounded-lg bg-white border border-[#e2e8f0] border-l-2 border-l-[#ef4444] shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer space-y-2">
+<span class="font-mono-sm text-mono-sm text-slate-500">SCN-12</span>
+<h3 class="font-label-md text-label-md text-slate-900 leading-snug">Tooltip Z-Index Clipping</h3>
+<div class="flex items-center justify-between pt-1">
+<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-label-sm text-label-sm">MINOR</span>
+<div class="flex items-center gap-2">
+<span class="font-mono-sm text-mono-sm text-slate-600">82%</span>
+<span class="px-1.5 py-0.5 rounded bg-slate-100 font-mono-sm text-mono-sm text-slate-600">0:08</span>
+<span class="w-5 h-5 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center font-label-sm text-label-sm font-semibold">AR</span>
+</div>
+</div>
+</article>
+</div>
+<!-- Column 4: Blocked / Spec Ambiguous (2) -->
+<div class="bg-slate-100/80 border border-slate-200 rounded-xl p-3 space-y-2.5">
+<div class="flex items-center justify-between pb-1">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-[#f59e0b]"></span>
+<span class="font-label-lg text-label-lg text-slate-900 font-semibold">Blocked / Spec Ambiguous</span>
+</div>
+<span class="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 font-mono-sm text-mono-sm text-amber-700 font-medium">2</span>
+</div>
+<article class="p-3 rounded-lg bg-white border border-[#e2e8f0] shadow-sm hover:shadow-md hover:border-slate-300 hover:-translate-y-0.5 transition-all cursor-pointer space-y-2">
+<span class="font-mono-sm text-mono-sm text-amber-700 font-medium">SCN-06</span>
+<h3 class="font-label-md text-label-md text-slate-900 leading-snug">Guest Checkout Session Timeout</h3>
+<div class="flex items-center justify-between pt-1">
+<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 font-label-sm text-label-sm">SPEC AMBIGUOUS</span>
+<div class="flex items-center gap-2">
+<span class="font-mono-sm text-mono-sm text-slate-600">54%</span>
+<span class="px-1.5 py-0.5 rounded bg-slate-100 font-mono-sm text-mono-sm text-slate-600">0:16</span>
+<span class="w-5 h-5 rounded-full bg-amber-50 text-amber-700 flex items-center justify-center font-label-sm text-label-sm font-semibold">JL</span>
+</div>
+</div>
+</article>
+<article class="p-3 rounded-lg bg-white border border-[#e2e8f0] shadow-sm hover:shadow-md hover:border-slate-300 hover:-translate-y-0.5 transition-all cursor-pointer space-y-2">
+<span class="font-mono-sm text-mono-sm text-amber-700 font-medium">SCN-13</span>
+<h3 class="font-label-md text-label-md text-slate-900 leading-snug">Multi-Currency Rounding Rule</h3>
+<div class="flex items-center justify-between pt-1">
+<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 font-label-sm text-label-sm">SPEC AMBIGUOUS</span>
+<div class="flex items-center gap-2">
+<span class="font-mono-sm text-mono-sm text-slate-600">61%</span>
+<span class="px-1.5 py-0.5 rounded bg-slate-100 font-mono-sm text-mono-sm text-slate-600">0:12</span>
+<span class="w-5 h-5 rounded-full bg-amber-50 text-amber-700 flex items-center justify-center font-label-sm text-label-sm font-semibold">MK</span>
+</div>
+</div>
+</article>
+</div>
+<!-- Column 5: PO Accepted (5, with emerald check) -->
+<div class="bg-slate-100/80 border border-slate-200 rounded-xl p-3 space-y-2.5">
+<div class="flex items-center justify-between pb-1">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-[#10b981]"></span>
+<span class="font-label-lg text-label-lg text-slate-900 font-semibold">PO Accepted</span>
+</div>
+<span class="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-mono-sm text-mono-sm text-emerald-700 font-medium">5</span>
+</div>
+<article class="p-3 rounded-lg bg-white border border-[#e2e8f0] shadow-sm hover:shadow-md hover:border-slate-300 hover:-translate-y-0.5 transition-all cursor-pointer space-y-2">
+<div class="flex items-center justify-between">
+<span class="font-mono-sm text-mono-sm text-emerald-700 font-medium">SCN-01</span>
+<span class="material-symbols-outlined text-[#10b981] text-sm">check_circle</span>
+</div>
+<h3 class="font-label-md text-label-md text-slate-900 leading-snug">User Login &amp; MFA</h3>
+<div class="flex items-center justify-between pt-1">
+<span class="font-mono-sm text-mono-sm text-slate-600">98%</span>
+<div class="flex items-center gap-2">
+<span class="px-1.5 py-0.5 rounded bg-slate-100 font-mono-sm text-mono-sm text-slate-600">0:14</span>
+<span class="w-5 h-5 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center font-label-sm text-label-sm font-semibold">AR</span>
+</div>
+</div>
+</article>
+<article class="p-3 rounded-lg bg-white border border-[#e2e8f0] shadow-sm hover:shadow-md hover:border-slate-300 hover:-translate-y-0.5 transition-all cursor-pointer space-y-2">
+<div class="flex items-center justify-between">
+<span class="font-mono-sm text-mono-sm text-emerald-700 font-medium">SCN-02</span>
+<span class="material-symbols-outlined text-[#10b981] text-sm">check_circle</span>
+</div>
+<h3 class="font-label-md text-label-md text-slate-900 leading-snug">Product Search &amp; Filter</h3>
+<div class="flex items-center justify-between pt-1">
+<span class="font-mono-sm text-mono-sm text-slate-600">95%</span>
+<div class="flex items-center gap-2">
+<span class="px-1.5 py-0.5 rounded bg-slate-100 font-mono-sm text-mono-sm text-slate-600">0:19</span>
+<span class="w-5 h-5 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center font-label-sm text-label-sm font-semibold">JL</span>
+</div>
+</div>
+</article>
+<article class="p-3 rounded-lg bg-white border border-[#e2e8f0] shadow-sm hover:shadow-md hover:border-slate-300 hover:-translate-y-0.5 transition-all cursor-pointer space-y-2">
+<div class="flex items-center justify-between">
+<span class="font-mono-sm text-mono-sm text-emerald-700 font-medium">SCN-14</span>
+<span class="material-symbols-outlined text-[#10b981] text-sm">check_circle</span>
+</div>
+<h3 class="font-label-md text-label-md text-slate-900 leading-snug">Password Reset Email</h3>
+<div class="flex items-center justify-between pt-1">
+<span class="font-mono-sm text-mono-sm text-slate-600">91%</span>
+<div class="flex items-center gap-2">
+<span class="px-1.5 py-0.5 rounded bg-slate-100 font-mono-sm text-mono-sm text-slate-600">0:10</span>
+<span class="w-5 h-5 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center font-label-sm text-label-sm font-semibold">MK</span>
+</div>
+</div>
+</article>
+<article class="p-3 rounded-lg bg-white border border-[#e2e8f0] shadow-sm hover:shadow-md hover:border-slate-300 hover:-translate-y-0.5 transition-all cursor-pointer space-y-2">
+<div class="flex items-center justify-between">
+<span class="font-mono-sm text-mono-sm text-emerald-700 font-medium">SCN-15</span>
+<span class="material-symbols-outlined text-[#10b981] text-sm">check_circle</span>
+</div>
+<h3 class="font-label-md text-label-md text-slate-900 leading-snug">Profile Avatar Upload</h3>
+<div class="flex items-center justify-between pt-1">
+<span class="font-mono-sm text-mono-sm text-slate-600">89%</span>
+<div class="flex items-center gap-2">
+<span class="px-1.5 py-0.5 rounded bg-slate-100 font-mono-sm text-mono-sm text-slate-600">0:13</span>
+<span class="w-5 h-5 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center font-label-sm text-label-sm font-semibold">AR</span>
+</div>
+</div>
+</article>
+<article class="p-3 rounded-lg bg-white border border-[#e2e8f0] shadow-sm hover:shadow-md hover:border-slate-300 hover:-translate-y-0.5 transition-all cursor-pointer space-y-2">
+<div class="flex items-center justify-between">
+<span class="font-mono-sm text-mono-sm text-emerald-700 font-medium">SCN-16</span>
+<span class="material-symbols-outlined text-[#10b981] text-sm">check_circle</span>
+</div>
+<h3 class="font-label-md text-label-md text-slate-900 leading-snug">Order History Pagination</h3>
+<div class="flex items-center justify-between pt-1">
+<span class="font-mono-sm text-mono-sm text-slate-600">93%</span>
+<div class="flex items-center gap-2">
+<span class="px-1.5 py-0.5 rounded bg-slate-100 font-mono-sm text-mono-sm text-slate-600">0:07</span>
+<span class="w-5 h-5 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center font-label-sm text-label-sm font-semibold">JL</span>
+</div>
+</div>
+</article>
+</div>
+</div>
+</section>
+</main>
+<script>
+    // Segmented toggle for Headless / Headed
+    document.querySelectorAll('.mode-toggle').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mode-toggle').forEach((b) => {
+          b.classList.remove('bg-white', 'text-slate-900', 'shadow-sm');
+          b.classList.add('text-slate-500');
+        });
+        btn.classList.add('bg-white', 'text-slate-900', 'shadow-sm');
+        btn.classList.remove('text-slate-500');
+      });
+    });
+
+    // Run / Stop UAT status toggle
+    const livePill = document.getElementById('live-status-pill');
+    document.getElementById('stop-uat-btn')?.addEventListener('click', () => {
+      livePill.innerHTML = '<span class="w-2 h-2 rounded-full bg-slate-400"></span><span class="font-label-md text-label-md text-slate-600 font-medium">Paused</span>';
+      livePill.className = 'flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 border border-slate-200';
+    });
+    document.getElementById('run-uat-btn')?.addEventListener('click', () => {
+      livePill.innerHTML = '<span class="relative flex h-2 w-2"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#10b981] opacity-75"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-[#10b981]"></span></span><span class="font-label-md text-label-md text-emerald-700 font-medium">Running UAT</span>';
+      livePill.className = 'flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200';
+    });
+  </script>
+</body></html>

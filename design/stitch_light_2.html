@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>PO Agent — Sprint QA Board</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-fixed-variant": "#3323cc",
+            "surface-container-lowest": "#ffffff",
+            "on-background": "#0b1c30",
+            "surface-tint": "#4d44e3",
+            "error": "#ba1a1a",
+            "primary": "#3525cd",
+            "surface-container-high": "#dce9ff",
+            "on-tertiary-container": "#ffd2be",
+            "secondary-container": "#6063ee",
+            "on-tertiary-fixed-variant": "#7b2f00",
+            "surface-bright": "#f8f9ff",
+            "primary-container": "#4f46e5",
+            "on-primary": "#ffffff",
+            "on-error": "#ffffff",
+            "on-secondary": "#ffffff",
+            "on-secondary-fixed": "#07006c",
+            "tertiary-container": "#a44100",
+            "tertiary": "#7e3000",
+            "on-primary-container": "#dad7ff",
+            "on-error-container": "#93000a",
+            "on-secondary-container": "#fffbff",
+            "on-tertiary": "#ffffff",
+            "on-tertiary-fixed": "#351000",
+            "primary-fixed": "#e2dfff",
+            "on-surface": "#0b1c30",
+            "on-primary-fixed": "#0f0069",
+            "secondary-fixed-dim": "#c0c1ff",
+            "on-surface-variant": "#464555",
+            "background": "#f8f9ff",
+            "surface": "#f8f9ff",
+            "outline-variant": "#c7c4d8",
+            "on-secondary-fixed-variant": "#2f2ebe",
+            "surface-container-highest": "#d3e4fe",
+            "inverse-primary": "#c3c0ff",
+            "error-container": "#ffdad6",
+            "inverse-on-surface": "#eaf1ff",
+            "surface-container-low": "#eff4ff",
+            "outline": "#777587",
+            "tertiary-fixed": "#ffdbcc",
+            "secondary-fixed": "#e1e0ff",
+            "secondary": "#4648d4",
+            "surface-container": "#e5eeff",
+            "surface-dim": "#cbdbf5",
+            "inverse-surface": "#213145",
+            "primary-fixed-dim": "#c3c0ff",
+            "surface-variant": "#d3e4fe",
+            "tertiary-fixed-dim": "#ffb695"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "margin": "1.5rem",
+            "space-lg": "1.5rem",
+            "space-xl": "2rem",
+            "gutter": "1rem",
+            "space-sm": "0.5rem",
+            "space-md": "1rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "mono-sm": ["JetBrains Mono"],
+            "headline-sm": ["Inter"],
+            "headline-lg": ["Inter"],
+            "label-sm": ["Inter"],
+            "body-lg": ["Inter"],
+            "mono-md": ["JetBrains Mono"],
+            "headline-md": ["Inter"],
+            "title-md": ["Inter"],
+            "label-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "body-md": ["Inter"]
+          },
+          "fontSize": {
+            "mono-sm": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "mono-md": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "title-md": ["15px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "body-sm": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .animate-pulse-dot {
+      animation: pulse-dot 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    /* Custom subtle scrollbars for dense enterprise panels */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #c7c4d8;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body-md text-body-md antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<div class="flex min-h-screen w-full max-w-[1440px] mx-auto bg-background">
+<!-- SideNavBar (Collapsible Rail) -->
+<aside class="hidden lg:flex flex-col justify-between h-screen sticky top-0 w-60 shrink-0 bg-surface-container-lowest border-r border-outline-variant py-4 px-3 transition-all duration-200" id="side-nav">
+<div class="flex flex-col gap-6">
+<!-- Header Workspace -->
+<div class="flex items-center justify-between px-2">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-lg bg-primary-container flex items-center justify-center text-on-primary shadow-sm">
+<span class="material-symbols-outlined text-[18px]">smart_toy</span>
+</div>
+<div class="flex flex-col">
+<span class="font-title-md text-title-md text-on-surface tracking-tight">PO Agent</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Sprint 24 • UAT</span>
+</div>
+</div>
+</div>
+<!-- Navigation Tabs -->
+<nav aria-label="Main Navigation" class="flex flex-col gap-1">
+<a class="flex items-center gap-3 py-2 rounded-lg font-label-md text-label-md text-primary border-l-2 border-primary pl-3 bg-surface-container-low transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[18px]">view_kanban</span>
+<span>QA Board</span>
+</a>
+<a class="flex items-center gap-3 py-2 rounded-lg font-label-md text-label-md text-on-surface-variant pl-3 hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[18px]">play_circle</span>
+<span>Live Runs</span>
+</a>
+<a class="flex items-center gap-3 py-2 rounded-lg font-label-md text-label-md text-on-surface-variant pl-3 hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[18px]">fact_check</span>
+<span>Test Suites</span>
+</a>
+<a class="flex items-center gap-3 py-2 rounded-lg font-label-md text-label-md text-on-surface-variant pl-3 hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[18px]">terminal</span>
+<span>Agent Logs</span>
+</a>
+<a class="flex items-center gap-3 py-2 rounded-lg font-label-md text-label-md text-on-surface-variant pl-3 hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[18px]">settings</span>
+<span>Settings</span>
+</a>
+</nav>
+</div>
+<!-- Bottom CTA -->
+<div class="flex flex-col gap-3 pt-4 border-t border-outline-variant">
+<button class="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md hover:bg-primary transition-colors duration-150 shadow-sm">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>New Test Run</span>
+</button>
+</div>
+</aside>
+<!-- Main Workspace Column -->
+<div class="flex-1 flex flex-col min-w-0">
+<!-- 1. White Sticky Header (TopNavBar) -->
+<header class="sticky top-0 z-50 flex items-center justify-between w-full px-6 h-14 bg-surface-container-lowest border-b border-outline-variant shadow-sm">
+<!-- Left: App mark + Title + Gray Subtitle -->
+<div class="flex items-center gap-3">
+<div class="w-7 h-7 rounded-lg bg-primary-container flex items-center justify-center text-on-primary lg:hidden">
+<span class="material-symbols-outlined text-[16px]">smart_toy</span>
+</div>
+<div class="flex items-baseline gap-2.5">
+<h1 class="font-headline-sm text-headline-sm text-on-surface tracking-tight">PO Agent</h1>
+<span class="text-outline-variant hidden sm:inline">|</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant hidden sm:inline">
+              Sprint QA Board · <span class="font-mono-sm text-mono-sm text-on-surface">run #a41f</span> · started <span class="tabular-nums">14:02:11</span>
+</p>
+</div>
+</div>
+<!-- Right: 4 Compact Stat Chips + Status Pill -->
+<div class="flex items-center gap-2">
+<div class="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-container-low border border-outline-variant">
+<span class="material-symbols-outlined text-[14px] text-on-surface-variant">memory</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Model</span>
+<span class="font-mono-sm text-mono-sm text-on-surface">qwen3.5:9b</span>
+</div>
+<div class="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-container-low border border-outline-variant">
+<span class="material-symbols-outlined text-[14px] text-primary">check_circle</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Pass rate</span>
+<span class="font-mono-sm text-mono-sm text-primary tabular-nums">78%</span>
+</div>
+<div class="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-secondary-fixed border border-secondary-fixed-dim">
+<span class="material-symbols-outlined text-[14px] text-secondary">description</span>
+<span class="font-label-sm text-label-sm text-on-secondary-fixed-variant">Spec compat</span>
+<span class="font-mono-sm text-mono-sm text-on-secondary-fixed tabular-nums">84</span>
+</div>
+<div class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-error-container border border-error/20">
+<span class="material-symbols-outlined text-[14px] text-error">error</span>
+<span class="font-label-sm text-label-sm text-on-error-container">Critical blockers</span>
+<span class="font-mono-sm text-mono-sm text-error tabular-nums">2</span>
+</div>
+<!-- Status Pill: Running UAT -->
+<div class="flex items-center gap-2 px-3 py-1 rounded-full bg-surface-container-low border border-primary/30 ml-1" id="status-pill">
+<span class="w-2 h-2 rounded-full bg-primary animate-pulse-dot"></span>
+<span class="font-label-md text-label-md text-primary">Running UAT</span>
+</div>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="flex-1 p-6 flex flex-col gap-5">
+<!-- 2. Command Bar -->
+<section class="flex flex-wrap items-center justify-between gap-3 bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-2.5 shadow-sm">
+<div class="flex flex-wrap items-center gap-2.5">
+<!-- Spec file dropdown -->
+<div class="relative flex items-center">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant absolute left-2.5 pointer-events-none">article</span>
+<select aria-label="Spec file" class="h-9 pl-8 pr-8 rounded-lg bg-surface-container-lowest border border-outline-variant font-mono-sm text-mono-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary cursor-pointer">
+<option value="sample-spec.md">sample-spec.md</option>
+<option value="checkout-v2.md">checkout-v2.md</option>
+<option value="auth-flow.md">auth-flow.md</option>
+</select>
+</div>
+<!-- Headless / Headed Segmented Control -->
+<div aria-label="Browser Mode" class="inline-flex p-0.5 rounded-lg bg-surface-container-low border border-outline-variant" role="group">
+<button class="px-3 py-1 rounded-md font-label-md text-label-md bg-surface-container-lowest text-on-surface shadow-sm transition-all" id="btn-headless" onclick="setBrowserMode('headless')" type="button">
+                Headless
+              </button>
+<button class="px-3 py-1 rounded-md font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-all" id="btn-headed" onclick="setBrowserMode('headed')" type="button">
+                Headed
+              </button>
+</div>
+<div class="h-5 w-px bg-outline-variant mx-1 hidden sm:block"></div>
+<!-- Primary Indigo Run UAT Button -->
+<button class="h-9 px-3.5 rounded-lg bg-gradient-to-b from-primary-container to-primary text-on-primary font-label-md text-label-md flex items-center gap-1.5 shadow-sm hover:opacity-95 transition-opacity" id="btn-run-uat" onclick="toggleRunState()" type="button">
+<span class="material-symbols-outlined text-[16px]">play_arrow</span>
+<span>Run UAT</span>
+</button>
+<!-- Secondary Plan & Stop Outline Buttons -->
+<button class="h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-md text-label-md flex items-center gap-1.5 hover:bg-surface-container-low transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">account_tree</span>
+<span>Plan</span>
+</button>
+<button class="h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-md text-label-md flex items-center gap-1.5 hover:bg-error-container hover:text-on-error-container hover:border-error/30 transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px] text-error">stop_circle</span>
+<span>Stop</span>
+</button>
+</div>
+<!-- Right-aligned Sprint Backlog Chip -->
+<div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant">
+<span class="material-symbols-outlined text-[16px] text-primary">inventory_2</span>
+<span class="font-label-md text-label-md text-on-surface">Sprint Backlog</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant font-mono-sm text-mono-sm text-on-surface tabular-nums">16 scenarios</span>
+</div>
+</section>
+<!-- 3. Main 12-Col Grid -->
+<section class="grid grid-cols-12 gap-4">
+<!-- Live Browser Preview Panel (span 8) -->
+<div class="col-span-12 lg:col-span-8 bg-surface-container-lowest border border-outline-variant rounded-xl shadow-sm flex flex-col overflow-hidden">
+<!-- Panel Header -->
+<div class="flex items-center justify-between px-4 py-2.5 border-b border-outline-variant bg-surface-container-lowest">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary">captive_portal</span>
+<h2 class="font-title-md text-title-md text-on-surface">Live browser preview</h2>
+</div>
+<div class="flex items-center gap-2">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">1280×720</span>
+<span class="px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm">ACTIVE</span>
+</div>
+</div>
+<!-- Browser Chrome -->
+<div class="flex items-center gap-3 px-3 py-2 bg-surface-container-low border-b border-outline-variant">
+<div class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-full bg-error/70"></span>
+<span class="w-2.5 h-2.5 rounded-full bg-tertiary/60"></span>
+<span class="w-2.5 h-2.5 rounded-full bg-primary/60"></span>
+</div>
+<div class="flex-1 flex items-center gap-2 px-3 py-1 rounded-md bg-surface-container-lowest border border-outline-variant">
+<span class="material-symbols-outlined text-[14px] text-primary">lock</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant truncate">https://staging.app.internal/checkout</span>
+</div>
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">refresh</span>
+</div>
+<!-- Rendered Checkout Webpage Inside -->
+<div class="p-5 bg-background flex-1 flex items-center justify-center">
+<div class="w-full max-w-2xl bg-surface-container-lowest border border-outline-variant rounded-xl p-5 shadow-sm">
+<div class="flex items-center justify-between pb-3 mb-4 border-b border-outline-variant">
+<div>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Checkout</span>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Order <span class="font-mono-md text-mono-md text-primary">#ORD-8821</span></h3>
+</div>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]">verified</span>
+                    Shipping Details Verified
+                  </span>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+<!-- Left: Promo & Shipping -->
+<div class="flex flex-col gap-3">
+<div class="p-3 rounded-lg bg-surface-container-low border border-outline-variant">
+<div class="flex items-center justify-between mb-1">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Promo Code</span>
+<span class="font-label-sm text-label-sm text-primary">Applied</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="font-mono-md text-mono-md text-on-surface font-semibold">SAVE15</span>
+<span class="font-mono-sm text-mono-sm text-primary">-15%</span>
+</div>
+</div>
+<div class="p-3 rounded-lg bg-surface-container-lowest border border-outline-variant">
+<span class="font-label-sm text-label-sm text-on-surface-variant block mb-1">Delivery Address</span>
+<p class="font-body-sm text-body-sm text-on-surface">742 Evergreen Terrace, Suite 4B</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">San Francisco, CA 94107</p>
+</div>
+</div>
+<!-- Right: Order Summary -->
+<div class="p-3.5 rounded-lg bg-surface-container-low border border-outline-variant flex flex-col justify-between">
+<div class="flex flex-col gap-2">
+<span class="font-title-md text-title-md text-on-surface mb-1">Order Summary</span>
+<div class="flex items-center justify-between font-body-sm text-body-sm">
+<span class="text-on-surface-variant">Subtotal</span>
+<span class="font-mono-sm text-mono-sm text-on-surface tabular-nums">$160.00</span>
+</div>
+<div class="flex items-center justify-between font-body-sm text-body-sm">
+<span class="text-on-surface-variant">Promo (SAVE15)</span>
+<span class="font-mono-sm text-mono-sm text-primary tabular-nums">-$24.00</span>
+</div>
+<div class="h-px bg-outline-variant my-1"></div>
+<div class="flex items-center justify-between">
+<span class="font-title-md text-title-md text-on-surface">Total</span>
+<span class="font-mono-md text-mono-md text-on-surface font-semibold tabular-nums">$136.00</span>
+</div>
+</div>
+<!-- Complete Order Button with AI Click Indicator -->
+<div class="relative mt-4">
+<button class="w-full py-2 px-4 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md shadow-sm flex items-center justify-center gap-2" type="button">
+<span>Complete Order</span>
+<span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+<!-- AI Click Indicator -->
+<div class="absolute -bottom-2.5 -right-2 flex items-center gap-1 px-2 py-0.5 rounded-full bg-on-background text-surface-container-lowest shadow-md border border-outline-variant">
+<span class="material-symbols-outlined text-[12px] text-inverse-primary">ads_click</span>
+<span class="font-mono-sm text-mono-sm text-[10px]">AI Click</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Agent Thinking & Output Console (span 4) -->
+<div class="col-span-12 lg:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-xl shadow-sm flex flex-col overflow-hidden">
+<div class="flex items-center justify-between px-4 py-2.5 border-b border-outline-variant">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary">terminal</span>
+<h2 class="font-title-md text-title-md text-on-surface">Agent thinking &amp; output</h2>
+</div>
+<span class="w-2 h-2 rounded-full bg-primary animate-pulse-dot"></span>
+</div>
+<!-- Monospace Stream -->
+<div class="p-3.5 flex-1 bg-surface-container-lowest font-mono-md text-mono-md text-on-surface flex flex-col gap-2.5 overflow-y-auto max-h-[340px]">
+<div class="flex items-start gap-2">
+<span class="px-1.5 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm shrink-0">PLAN</span>
+<p class="text-body-sm text-on-surface-variant leading-relaxed">Verify promo code <span class="text-on-surface font-medium">SAVE15</span> deducts 15% from $160.00 subtotal before order submission.</p>
+</div>
+<div class="flex items-start gap-2">
+<span class="px-1.5 py-0.5 rounded bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm shrink-0">EXECUTE</span>
+<p class="text-body-sm text-on-surface-variant leading-relaxed">Located <code class="text-primary">button:has-text("Complete Order")</code> at (842, 514). Dispatching click event.</p>
+</div>
+<div class="flex items-start gap-2">
+<span class="px-1.5 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed font-label-sm text-label-sm shrink-0">ASSERT</span>
+<p class="text-body-sm text-on-surface-variant leading-relaxed">Checking <code class="text-on-surface">total == "$136.00"</code> and <code class="text-on-surface">POST /api/orders</code> returns HTTP 201.</p>
+</div>
+<div class="p-2.5 rounded-lg bg-surface-container-low border border-outline-variant font-mono-sm text-mono-sm text-on-surface-variant">
+                &gt; waiting for networkidle (timeout: 5000ms)...
+              </div>
+</div>
+<!-- Footer with Token Counters -->
+<div class="px-4 py-2.5 border-t border-outline-variant bg-surface-container-low flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Stream active</span>
+<span class="font-mono-sm text-mono-sm text-on-surface tabular-nums">1,420 tok · 42.8 tok/s</span>
+</div>
+</div>
+<!-- Live Activity Feed (span 8) -->
+<div class="col-span-12 lg:col-span-8 bg-surface-container-lowest border border-outline-variant rounded-xl shadow-sm flex flex-col overflow-hidden">
+<div class="flex items-center justify-between px-4 py-2.5 border-b border-outline-variant">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary">timeline</span>
+<h2 class="font-title-md text-title-md text-on-surface">Live activity</h2>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Last 4 events</span>
+</div>
+<div class="divide-y divide-outline-variant">
+<!-- Row 1 -->
+<div class="flex items-center justify-between px-4 py-2.5 hover:bg-surface-container-low transition-colors">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[18px] text-primary">photo_camera</span>
+<span class="font-body-sm text-body-sm text-on-surface">DOM snapshot <span class="font-mono-sm text-mono-sm text-on-surface-variant">#44</span> captured</span>
+</div>
+<div class="flex items-center gap-3">
+<span class="px-2 py-0.5 rounded bg-surface-container-low border border-outline-variant font-label-sm text-label-sm text-on-surface-variant">SNAPSHOT</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant tabular-nums">14:04:52</span>
+</div>
+</div>
+<!-- Row 2 -->
+<div class="flex items-center justify-between px-4 py-2.5 hover:bg-surface-container-low transition-colors">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[18px] text-secondary">videocam</span>
+<span class="font-body-sm text-body-sm text-on-surface">Frame captured on <span class="font-mono-sm text-mono-sm text-on-surface-variant">/checkout</span></span>
+</div>
+<div class="flex items-center gap-3">
+<span class="px-2 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm">FRAME</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant tabular-nums">14:04:48</span>
+</div>
+</div>
+<!-- Row 3 -->
+<div class="flex items-center justify-between px-4 py-2.5 hover:bg-surface-container-low transition-colors">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[18px] text-error">cancel</span>
+<span class="font-body-sm text-body-sm text-on-surface">AC-3 assertion failed: tax calculation mismatch</span>
+</div>
+<div class="flex items-center gap-3">
+<span class="px-2 py-0.5 rounded bg-error-container text-on-error-container font-label-sm text-label-sm">FAILED</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant tabular-nums">14:04:31</span>
+</div>
+</div>
+<!-- Row 4 -->
+<div class="flex items-center justify-between px-4 py-2.5 hover:bg-surface-container-low transition-colors">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[18px] text-primary">check_circle</span>
+<span class="font-body-sm text-body-sm text-on-surface"><span class="font-mono-sm text-mono-sm">scenario-2</span> Guest checkout validation</span>
+</div>
+<div class="flex items-center gap-3">
+<span class="px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm">PASSED</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant tabular-nums">14:03:59</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Right Rail: Pass-rate Donut Chart (span 4) -->
+<div class="col-span-12 lg:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-xl shadow-sm p-4 flex flex-col justify-between">
+<div class="flex items-center justify-between mb-3">
+<h2 class="font-title-md text-title-md text-on-surface">Pass-rate summary</h2>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant tabular-nums">12 / 16 passed</span>
+</div>
+<div class="flex items-center gap-5">
+<!-- SVG Donut Chart 78% -->
+<div class="relative w-24 h-24 shrink-0 flex items-center justify-center">
+<svg class="w-24 h-24 -rotate-90" viewbox="0 0 36 36">
+<path class="text-surface-container-low" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3.5"></path>
+<path class="text-primary" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-dasharray="78, 100" stroke-linecap="round" stroke-width="3.5"></path>
+</svg>
+<div class="absolute inset-0 flex flex-col items-center justify-center">
+<span class="font-headline-sm text-headline-sm text-on-surface tabular-nums">78%</span>
+</div>
+</div>
+<!-- Severity Legend -->
+<div class="flex-1 flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-error"></span>
+<span class="font-label-sm text-label-sm text-on-surface">CRITICAL</span>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant tabular-nums">2</span>
+</div>
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-primary"></span>
+<span class="font-label-sm text-label-sm text-on-surface">MAJOR</span>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant tabular-nums">1</span>
+</div>
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-outline"></span>
+<span class="font-label-sm text-label-sm text-on-surface">MINOR</span>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant tabular-nums">1</span>
+</div>
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-secondary"></span>
+<span class="font-label-sm text-label-sm text-on-surface">SPEC AMBIGUOUS</span>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant tabular-nums">2</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- 4. Full-Width Kanban "Sprint QA Scenarios" (span 12) -->
+<section class="flex flex-col gap-3">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px] text-primary">view_kanban</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Sprint QA Scenarios</h2>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Autonomous verdicts posted by PO Agent</span>
+</div>
+<!-- 5-Column Kanban Board -->
+<div class="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-3.5 items-start">
+<!-- Column 1: In Testing (2) -->
+<div class="bg-surface-container-low border border-outline-variant rounded-xl p-3 flex flex-col gap-2.5">
+<div class="flex items-center justify-between px-1">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+<span class="font-title-md text-title-md text-on-surface">In Testing</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-lowest border border-outline-variant font-mono-sm text-mono-sm text-on-surface-variant">2</span>
+</div>
+<!-- Card SCN-04 -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 shadow-sm flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<span class="font-mono-sm text-mono-sm text-primary">SCN-04</span>
+<span class="px-1.5 py-0.5 rounded bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm">MAJOR</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface font-medium">Promo code SAVE15 checkout calculation</p>
+<div class="flex items-center justify-between pt-1 border-t border-outline-variant/60">
+<div class="flex items-center gap-2">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">92%</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">14s</span>
+</div>
+<span class="w-6 h-6 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm flex items-center justify-center">AK</span>
+</div>
+</div>
+<!-- Card SCN-09 -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 shadow-sm flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<span class="font-mono-sm text-mono-sm text-primary">SCN-09</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm">MINOR</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface font-medium">Cart quantity badge live update</p>
+<div class="flex items-center justify-between pt-1 border-t border-outline-variant/60">
+<div class="flex items-center gap-2">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">88%</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">9s</span>
+</div>
+<span class="w-6 h-6 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm flex items-center justify-center">MR</span>
+</div>
+</div>
+</div>
+<!-- Column 2: Queued (3) -->
+<div class="bg-surface-container-low border border-outline-variant rounded-xl p-3 flex flex-col gap-2.5">
+<div class="flex items-center justify-between px-1">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-outline"></span>
+<span class="font-title-md text-title-md text-on-surface">Queued</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-lowest border border-outline-variant font-mono-sm text-mono-sm text-on-surface-variant">3</span>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 shadow-sm flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">SCN-11</span>
+<span class="px-1.5 py-0.5 rounded bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm">MAJOR</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface font-medium">Apple Pay express checkout sheet</p>
+<div class="flex items-center justify-between pt-1 border-t border-outline-variant/60">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">90%</span>
+<span class="w-6 h-6 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm flex items-center justify-center">JL</span>
+</div>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 shadow-sm flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">SCN-12</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm">MINOR</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface font-medium">Order confirmation email trigger</p>
+<div class="flex items-center justify-between pt-1 border-t border-outline-variant/60">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">95%</span>
+<span class="w-6 h-6 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm flex items-center justify-center">AK</span>
+</div>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 shadow-sm flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">SCN-14</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm">MINOR</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface font-medium">Invoice PDF download endpoint</p>
+<div class="flex items-center justify-between pt-1 border-t border-outline-variant/60">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">85%</span>
+<span class="w-6 h-6 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm flex items-center justify-center">MR</span>
+</div>
+</div>
+</div>
+<!-- Column 3: Failed (4, red-tinted cards sorted CRITICAL -> MINOR) -->
+<div class="bg-surface-container-low border border-outline-variant rounded-xl p-3 flex flex-col gap-2.5">
+<div class="flex items-center justify-between px-1">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-error"></span>
+<span class="font-title-md text-title-md text-on-surface">Failed</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-error-container font-mono-sm text-mono-sm text-on-error-container">4</span>
+</div>
+<div class="bg-error-container/30 border border-error/30 rounded-lg p-3 shadow-sm flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<span class="font-mono-sm text-mono-sm text-error">SCN-01</span>
+<span class="px-1.5 py-0.5 rounded bg-error-container text-on-error-container font-label-sm text-label-sm">CRITICAL</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface font-medium">AC-3 tax calculation mismatch on CA</p>
+<div class="flex items-center justify-between pt-1 border-t border-error/20">
+<div class="flex items-center gap-2">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">76%</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">18s</span>
+</div>
+<span class="w-6 h-6 rounded-full bg-error-container text-on-error-container font-label-sm text-label-sm flex items-center justify-center">AK</span>
+</div>
+</div>
+<div class="bg-error-container/30 border border-error/30 rounded-lg p-3 shadow-sm flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<span class="font-mono-sm text-mono-sm text-error">SCN-03</span>
+<span class="px-1.5 py-0.5 rounded bg-error-container text-on-error-container font-label-sm text-label-sm">CRITICAL</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface font-medium">3DS2 challenge modal timeout</p>
+<div class="flex items-center justify-between pt-1 border-t border-error/20">
+<div class="flex items-center gap-2">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">81%</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">22s</span>
+</div>
+<span class="w-6 h-6 rounded-full bg-error-container text-on-error-container font-label-sm text-label-sm flex items-center justify-center">JL</span>
+</div>
+</div>
+<div class="bg-error-container/20 border border-error/20 rounded-lg p-3 shadow-sm flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<span class="font-mono-sm text-mono-sm text-error">SCN-07</span>
+<span class="px-1.5 py-0.5 rounded bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm">MAJOR</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface font-medium">Expired card inline error missing</p>
+<div class="flex items-center justify-between pt-1 border-t border-error/15">
+<div class="flex items-center gap-2">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">89%</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">11s</span>
+</div>
+<span class="w-6 h-6 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm flex items-center justify-center">MR</span>
+</div>
+</div>
+<div class="bg-error-container/20 border border-error/20 rounded-lg p-3 shadow-sm flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<span class="font-mono-sm text-mono-sm text-error">SCN-10</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm">MINOR</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface font-medium">Zip code auto-format spacing</p>
+<div class="flex items-center justify-between pt-1 border-t border-error/15">
+<div class="flex items-center gap-2">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">91%</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">7s</span>
+</div>
+<span class="w-6 h-6 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm flex items-center justify-center">AK</span>
+</div>
+</div>
+</div>
+<!-- Column 4: Blocked / Spec Ambiguous (2, violet chips) -->
+<div class="bg-surface-container-low border border-outline-variant rounded-xl p-3 flex flex-col gap-2.5">
+<div class="flex items-center justify-between px-1">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span class="font-title-md text-title-md text-on-surface truncate">Blocked / Spec</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-secondary-fixed font-mono-sm text-mono-sm text-on-secondary-fixed">2</span>
+</div>
+<div class="bg-surface-container-lowest border border-secondary-fixed-dim rounded-lg p-3 shadow-sm flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<span class="font-mono-sm text-mono-sm text-secondary">SCN-05</span>
+<span class="px-1.5 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm">SPEC AMBIGUOUS</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface font-medium">Stacking gift card + promo SAVE15</p>
+<div class="flex items-center justify-between pt-1 border-t border-outline-variant/60">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">62%</span>
+<span class="w-6 h-6 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm flex items-center justify-center">JL</span>
+</div>
+</div>
+<div class="bg-surface-container-lowest border border-secondary-fixed-dim rounded-lg p-3 shadow-sm flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<span class="font-mono-sm text-mono-sm text-secondary">SCN-08</span>
+<span class="px-1.5 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm">SPEC AMBIGUOUS</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface font-medium">Free shipping threshold pre-tax?</p>
+<div class="flex items-center justify-between pt-1 border-t border-outline-variant/60">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">58%</span>
+<span class="w-6 h-6 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm flex items-center justify-center">MR</span>
+</div>
+</div>
+</div>
+<!-- Column 5: PO Accepted (5, emerald/primary check marks) -->
+<div class="bg-surface-container-low border border-outline-variant rounded-xl p-3 flex flex-col gap-2.5">
+<div class="flex items-center justify-between px-1">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+<span class="font-title-md text-title-md text-on-surface">PO Accepted</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-primary-fixed font-mono-sm text-mono-sm text-on-primary-fixed">5</span>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 shadow-sm flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<span class="font-mono-sm text-mono-sm text-primary">SCN-02</span>
+<span class="material-symbols-outlined text-[16px] text-primary">check_circle</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface font-medium">Guest checkout validation</p>
+<div class="flex items-center justify-between pt-1 border-t border-outline-variant/60">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">98% · 8s</span>
+<span class="w-6 h-6 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm flex items-center justify-center">AK</span>
+</div>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 shadow-sm flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<span class="font-mono-sm text-mono-sm text-primary">SCN-06</span>
+<span class="material-symbols-outlined text-[16px] text-primary">check_circle</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface font-medium">Shipping address autocomplete</p>
+<div class="flex items-center justify-between pt-1 border-t border-outline-variant/60">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">96% · 6s</span>
+<span class="w-6 h-6 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm flex items-center justify-center">JL</span>
+</div>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 shadow-sm flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<span class="font-mono-sm text-mono-sm text-primary">SCN-13</span>
+<span class="material-symbols-outlined text-[16px] text-primary">check_circle</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface font-medium">Saved card CVV verification</p>
+<div class="flex items-center justify-between pt-1 border-t border-outline-variant/60">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">94% · 10s</span>
+<span class="w-6 h-6 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm flex items-center justify-center">MR</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+</main>
+</div>
+</div>
+<script>
+    function setBrowserMode(mode) {
+      const headlessBtn = document.getElementById('btn-headless');
+      const headedBtn = document.getElementById('btn-headed');
+      if (mode === 'headless') {
+        headlessBtn.className = 'px-3 py-1 rounded-md font-label-md text-label-md bg-surface-container-lowest text-on-surface shadow-sm transition-all';
+        headedBtn.className = 'px-3 py-1 rounded-md font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-all';
+      } else {
+        headedBtn.className = 'px-3 py-1 rounded-md font-label-md text-label-md bg-surface-container-lowest text-on-surface shadow-sm transition-all';
+        headlessBtn.className = 'px-3 py-1 rounded-md font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-all';
+      }
+    }
+
+    function toggleRunState() {
+      const pill = document.getElementById('status-pill');
+      const label = pill.querySelector('span:last-child');
+      if (label.textContent === 'Running UAT') {
+        label.textContent = 'Paused';
+      } else {
+        label.textContent = 'Running UAT';
+      }
+    }
+  </script>
+</body></html>

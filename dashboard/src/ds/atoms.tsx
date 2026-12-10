@@ -88,7 +88,7 @@ const BUTTON_BASE =
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   primary:
-    "bg-gradient-to-b from-brand to-brandstrong text-white shadow-sm shadow-black/30 hover:brightness-110",
+    "bg-gradient-to-r from-grada to-gradb text-white shadow-sm shadow-black/30 hover:opacity-95",
   danger:
     "bg-bad/90 text-white shadow-sm shadow-black/30 hover:bg-bad",
   outline: "border border-hair2 bg-panelhigh/60 text-fg hover:bg-panelhigh",
@@ -276,7 +276,7 @@ export function Tooltip({
         id={id}
         role="tooltip"
         className={cx(
-          "pointer-events-none invisible absolute right-0 top-full z-40 mt-2 w-64 rounded-lg border border-hair2 bg-raised px-3 py-2",
+          "pointer-events-none invisible absolute right-0 top-full z-50 mt-2 w-64 rounded-lg border border-hair2 bg-raised px-3 py-2",
           "text-left text-[11px] leading-relaxed text-fg2 opacity-0 shadow-xl transition duration-150",
           "group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
         )}
@@ -320,7 +320,7 @@ export function Alert({
 }
 
 /* ------------------------------------------------------------------ */
-/* Stat — compact header metric chip (label + mono value)              */
+/* Stat — single-line tinted pill (label + mono value), Stitch-style   */
 /* ------------------------------------------------------------------ */
 
 export function Stat({
@@ -350,20 +350,19 @@ export function Stat({
   return (
     <div
       className={cx(
-        "flex items-center gap-2 rounded-lg border border-hair bg-panelhigh/50 px-2.5 py-1.5 transition",
-        "hover:border-hair2 hover:bg-panelhigh",
+        "flex items-center gap-1.5 rounded-full border px-2.5 py-1",
+        tone === "neutral"
+          ? "border-hair2/70 bg-panelhigh/60"
+          : BADGE_TONES[tone],
+        "transition hover:brightness-110",
         className
       )}
     >
-      {icon && (
-        <span className={cx("grid size-6 place-items-center rounded-md border", BADGE_TONES[tone === "neutral" ? "plain" : tone])}>
-          {icon}
-        </span>
-      )}
-      <div className="min-w-0 leading-tight">
-        <p className="truncate text-[10px] uppercase tracking-wider text-fg3">{label}</p>
-        <p className={cx("truncate font-mono text-[13px] font-semibold", toneText[tone])}>{value}</p>
-      </div>
+      {icon && <span className="shrink-0 [&>svg]:h-3.5 [&>svg]:w-3.5">{icon}</span>}
+      <span className="whitespace-nowrap text-[11px] font-medium text-fg2">{label}</span>
+      <span className={cx("whitespace-nowrap font-mono text-[12px] font-semibold", toneText[tone])}>
+        {value}
+      </span>
     </div>
   );
 }
@@ -421,18 +420,18 @@ export function Panel({
       )}
     >
       {title && (
-        <header className="flex items-center gap-2 border-b border-hair bg-raised/60 px-3 py-2">
+        <header className="flex items-center gap-2 px-4 pt-4 pb-3">
           {headerLeft}
-          {icon && <span className="text-brand">{icon}</span>}
+          {icon && <span className="[&>svg]:h-4 [&>svg]:w-4">{icon}</span>}
           {title && (
-            <h2 className="truncate text-xs font-semibold uppercase tracking-wider text-fg2">
+            <h2 className="min-w-0 truncate text-[15px] font-semibold tracking-tight text-fg">
               {title}
             </h2>
           )}
           <div className="ml-auto flex min-w-0 items-center gap-1.5">{actions}</div>
         </header>
       )}
-      <div className={cx("p-3", bodyClassName)}>{children}</div>
+      <div className={cx("p-3", title && "pt-0", bodyClassName)}>{children}</div>
     </section>
   );
 }

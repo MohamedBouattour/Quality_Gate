@@ -17,6 +17,7 @@ import ChatWithPo from "./components/ChatWithPo";
 import LiveBrowserPreview from "./components/LiveBrowserPreview";
 import RunControls from "./components/RunControls";
 import AgentStreamPanel, { type LlmStreamState } from "./components/AgentStreamPanel";
+import Health from "./components/Health";
 import { IconButton, Stat, cx, DragHandle, DROP_TARGET_RING, useDragReorder, usePersistedState } from "./ds";
 import {
   fetchBacklog,
@@ -40,11 +41,12 @@ import {
 /** Panel registry: stable ids + grid span (xl grid is 3 columns wide).
  *  The "Chat with PO" widget is intentionally NOT a panel: it is optional,
  *  non-configurable, and floats above the dashboard only after a full workflow. */
-const DEFAULT_LAYOUT = ["preview", "stream", "feed", "board"] as const;
+const DEFAULT_LAYOUT = ["preview", "stream", "feed", "health", "board"] as const;
 const PANEL_SPAN: Record<string, string> = {
-  preview: "lg:col-span-2 xl:col-span-6",
-  stream: "lg:col-span-1 xl:col-span-3",
-  feed: "lg:col-span-1 xl:col-span-3",
+  preview: "lg:col-span-2 xl:col-span-8",
+  stream: "lg:col-span-1 xl:col-span-4",
+  feed: "lg:col-span-2 xl:col-span-8",
+  health: "lg:col-span-1 xl:col-span-4",
   board: "col-span-full",
 };
 const PANEL_LABEL: Record<string, string> = {
@@ -52,6 +54,7 @@ const PANEL_LABEL: Record<string, string> = {
   board: "QA board",
   stream: "Agent thinking & output",
   feed: "Live activity",
+  health: "Sprint health",
 };
 
 const IDLE_STREAM: LlmStreamState = {
@@ -99,7 +102,7 @@ export default function App() {
   }, []);
 
   // Draggable dashboard layout, persisted across reloads.
-  const [layout, setLayout] = usePersistedState<string[]>("po.layout.v3", [...DEFAULT_LAYOUT]);
+  const [layout, setLayout] = usePersistedState<string[]>("po.layout.v4", [...DEFAULT_LAYOUT]);
   const layoutDnd = useDragReorder(
     layout.filter((id) => id in PANEL_SPAN), // guard against stale persisted ids
     (next) => setLayout(next)
@@ -246,6 +249,13 @@ export default function App() {
         dragHandle={<DragHandle handleProps={layoutDnd.handleProps("feed")} label={`Move ${PANEL_LABEL.feed}`} />}
       />
     ),
+    health: (
+      <Health
+        scenarios={scenarios}
+        passRate={passRate}
+        dragHandle={<DragHandle handleProps={layoutDnd.handleProps("health")} label={`Move ${PANEL_LABEL.health}`} />}
+      />
+    ),
   };
 
   return (
@@ -256,7 +266,7 @@ export default function App() {
       <header className="sticky top-0 z-30 border-b border-hair bg-raised/80 backdrop-blur-md">
         <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
-            <span className="grid size-9 place-items-center rounded-lg border border-hair2 bg-gradient-to-br from-brand via-indigo-500 to-magic shadow-md shadow-black/30">
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-grada to-gradb shadow-md shadow-black/30">
               <Activity className="h-5 w-5 text-white" strokeWidth={2.4} />
             </span>
             <div className="leading-tight">
@@ -292,7 +302,7 @@ export default function App() {
               icon={<Cpu className="h-3.5 w-3.5" />}
               label="Model"
               value={report?.model ?? status?.model ?? "—"}
-              tone="sky"
+              tone="neutral"
             />
             <Stat
               icon={<CheckCircle2 className="h-3.5 w-3.5" />}
@@ -308,7 +318,7 @@ export default function App() {
             />
             <Stat
               icon={<ShieldAlert className="h-3.5 w-3.5" />}
-              label="Critical"
+              label="Critical blockers"
               value={`${criticals}`}
               tone={criticals > 0 ? "red" : "neutral"}
             />

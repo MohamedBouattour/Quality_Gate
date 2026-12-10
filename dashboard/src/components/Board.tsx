@@ -8,12 +8,12 @@ import {
   Clapperboard,
   Copy,
   KanbanSquare,
+  Loader2,
   Maximize2,
   Minimize2,
   Search,
   ShieldAlert,
   Ticket as TicketIcon,
-  User,
   X,
   XCircle,
 } from "lucide-react";
@@ -49,8 +49,8 @@ import { formatTicketMarkdown, TICKET_STATUS_META, TICKET_TYPE_TONE } from "../t
 
 const SEVERITY_TONE: Record<Severity, BadgeTone> = {
   CRITICAL: "red",
-  MAJOR: "orange",
-  MINOR: "amber",
+  MAJOR: "brand",
+  MINOR: "neutral",
   NONE: "neutral",
 };
 
@@ -61,12 +61,39 @@ const STATUS_META: Record<ScenarioStatus, { tone: BadgeTone; icon: React.ReactNo
   NEEDS_CLARIFICATION: { tone: "amber", icon: <ShieldAlert className="h-3 w-3" /> },
 };
 
-function cardAccentBorder(run: ScenarioRun): string {
-  if (run.status === "PASSED") return "border-l-ok";
-  if (run.status === "FAILED") {
-    return run.severity === "CRITICAL" ? "border-l-bad" : "border-l-orange";
-  }
-  return "border-l-warn";
+/** Deterministic persona avatar tint (Stitch uses per-persona colored circles). */
+const AVATAR_TONES = [
+  "border-brand/40 bg-brand/20 text-brand",
+  "border-magic/40 bg-magic/20 text-magic",
+  "border-ok/40 bg-ok/20 text-ok",
+  "border-info/40 bg-info/20 text-info",
+] as const;
+
+function personaAvatar(persona: string): React.ReactNode {
+  const clean = persona.replace(/[_.\-\d]/g, " ").trim() || persona;
+  const parts = clean.split(/[\s_]+/).filter(Boolean);
+  const initials = ((parts[0]?.[0] ?? "?") + (parts[1]?.[0] ?? parts[0]?.[1] ?? "")).toUpperCase();
+  let hash = 0;
+  for (const ch of persona) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
+  const tone = AVATAR_TONES[Math.abs(hash) % AVATAR_TONES.length];
+  return (
+    <span
+      title={persona}
+      className={cx(
+        "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[9px] font-semibold",
+        tone
+      )}
+    >
+      {initials}
+    </span>
+  );
+}
+
+function idToneFor(run: ScenarioRun | null, status: ScenarioStatus): string {
+  if (status === "PASSED") return "text-ok";
+  if (status === "FAILED") return "text-bad";
+  if (status === "NEEDS_CLARIFICATION" || status === "BLOCKED") return "text-magic";
+  return "text-fg3";
 }
 
 /* ------------------------------------------------------------------ */
@@ -134,7 +161,8 @@ function TicketControlsRow({
 }
 
 /* ------------------------------------------------------------------ */
-/* Cards                                                               */
+/* Cards — Stitch card anatomy: mono id + severity chip / title /      */
+/* footer meta + persona avatar                                        */
 /* ------------------------------------------------------------------ */
 
 function AcBar({ run }: { run: ScenarioRun }) {
@@ -153,17 +181,9 @@ function AcBar({ run }: { run: ScenarioRun }) {
       <ProgressBar
         value={pct}
         tone={pct === 100 && results.length > 0 ? "emerald" : pct > 50 ? "indigo" : "amber"}
-        height="h-1.5"
+        height="h-1"
       />
     </div>
-  );
-}
-
-function RunningPill() {
-  return (
-    <span className="flex items-center gap-1 text-[10px] text-info">
-      <CircleDot className="h-3 w-3 animate-pulse" /> running
-    </span>
   );
 }
 
@@ -191,70 +211,78 @@ function ScenarioCard({
   return (
     <article
       className={cx(
-        "overflow-hidden rounded-lg border border-hair border-l-2 bg-raised/80 transition duration-150",
-        cardAccentBorder(run),
-        "hover:-translate-y-px hover:border-hair2 hover:border-l-brand hover:shadow-lg hover:shadow-black/25"
+        "space-y-2 rounded-lg border bg-raised p-3 shadow-sm transition-all duration-150",
+        "hover:-translate-y-0.5 hover:shadow-md hover:shadow-black/20",
+        run.status === "FAILED"
+          ? cx("border-hair border-l-2", run.severity === "CRITICAL" ? "border-l-bad" : "border-l-orange")
+          : "border-hair2/70",
+        run.status === "PASSED" && "border-ok/30",
+        (run.status === "BLOCKED" || run.status === "NEEDS_CLARIFICATION") && "border-magic/30"
       )}
     >
       <button
         type="button"
         onClick={onSelect}
-        className="block w-full p-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/70"
+        className="block w-full space-y-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/70"
       >
+        {/* Header row: mono id + severity / running */}
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate font-mono text-[10px] font-medium text-fg3">{run.scenarioId}</span>
-            {run.epic && (
-              <span className="truncate rounded bg-panelhigh/80 px-1.5 py-0.5 text-[10px] text-fg3">
-                {run.epic}
-              </span>
-            )}
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5">
-            {run.specCompatibilityScore > 0 && (
-              <Badge tone={run.specCompatibilityScore >= 80 ? "emerald" : run.specCompatibilityScore >= 50 ? "amber" : "red"}>
-                {run.specCompatibilityScore}%
-              </Badge>
-            )}
-            {run.artifacts?.videoFile && run.status !== "PASSED" && (
-              <Badge tone="red">
-                <Clapperboard className="h-3 w-3" /> video
-              </Badge>
-            )}
-          </div>
+          <span className={cx("font-mono text-[11px] font-semibold", idToneFor(run, run.status))}>
+            {run.scenarioId}
+          </span>
+          {running ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" />
+          ) : (
+            <div className="flex shrink-0 items-center gap-1.5">
+              {run.artifacts?.videoFile && run.status !== "PASSED" && (
+                <Badge tone="red">
+                  <Clapperboard className="h-3 w-3" /> video
+                </Badge>
+              )}
+              {run.defects.length > 0 && (
+                <span className="flex items-center gap-1 text-[10px] font-medium text-bad">
+                  <Bug className="h-3 w-3" /> {run.defects.length}
+                </span>
+              )}
+              <Badge tone={SEVERITY_TONE[run.severity]}>{run.severity}</Badge>
+            </div>
+          )}
         </div>
 
-        <p className="mt-1.5 line-clamp-2 text-sm font-semibold leading-snug text-fg">
+        {/* Title */}
+        <p className="line-clamp-2 text-[13px] font-medium leading-snug text-fg">
           {run.title}
         </p>
 
         {run.summary && (
-          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-fg2">{run.summary}</p>
+          <p className="line-clamp-2 text-[11px] leading-relaxed text-fg3">{run.summary}</p>
         )}
 
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-          <Badge tone="brand">
-            <User className="h-3 w-3" /> {run.personaUsed}
-          </Badge>
-          <Badge tone={SEVERITY_TONE[run.severity]}>{run.severity}</Badge>
+        {/* Status + persona badges */}
+        <div className="flex flex-wrap items-center gap-1.5">
           <Badge tone={status.tone}>
             {status.icon} {run.status}
           </Badge>
-          {run.defects.length > 0 && (
-            <span className="flex items-center gap-1 text-[10px] text-bad">
-              <Bug className="h-3 w-3" /> {run.defects.length}
-            </span>
-          )}
-          {running && <RunningPill />}
+          <Badge tone="plain">{run.personaUsed}</Badge>
         </div>
 
-        <div className="mt-2.5">
-          <AcBar run={run} />
+        <AcBar run={run} />
+
+        {/* Footer: spec compat · duration + persona avatar */}
+        <div className="flex items-center justify-between border-t border-hair pt-2">
+          <span className="font-mono text-[11px] text-fg2">
+            {run.specCompatibilityScore > 0 && (
+              <span className={run.specCompatibilityScore >= 80 ? "text-magic" : run.specCompatibilityScore >= 50 ? "text-warn" : "text-bad"}>
+                {run.specCompatibilityScore}%
+              </span>
+            )}
+          </span>
+          {personaAvatar(run.personaUsed)}
         </div>
       </button>
 
       {linkedTickets.length > 0 && (
-        <div className="space-y-2 border-t border-hair bg-inset/60 px-3.5 py-2.5">
+        <div className="space-y-2 border-t border-hair bg-inset/50 px-3 py-2.5">
           {linkedTickets.map((t) => {
             const stMeta = TICKET_STATUS_META[t.status];
             return (
@@ -295,31 +323,29 @@ function QueuedCard({
   return (
     <div
       className={cx(
-        "rounded-lg border border-dashed border-hair2/70 bg-raised/50 p-3.5 transition hover:border-hair2",
-        running && "border-solid border-info/50 bg-info/5 ring-1 ring-info/30"
+        "space-y-2 rounded-lg border border-dashed border-hair2/60 bg-raised/50 p-3 transition hover:border-hair2",
+        running && "border-solid border-brand/50 bg-brand/5 ring-1 ring-brand/30"
       )}
     >
-      <div className="flex items-center gap-1.5">
-        <span className="font-mono text-[10px] text-fg3">{scenario.scenarioId}</span>
-        {scenario.epic && (
-          <span className="truncate rounded bg-panelhigh/80 px-1.5 py-0.5 text-[10px] text-fg3">
-            {scenario.epic}
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-mono text-[11px] font-semibold text-fg3">{scenario.scenarioId}</span>
+        {running && (
+          <span className="flex items-center gap-1 font-mono text-[10px] text-brand">
+            <CircleDot className="h-3 w-3 animate-pulse" /> running
           </span>
         )}
       </div>
-      <p className="mt-1.5 text-sm font-medium leading-snug text-fg">{scenario.title}</p>
-      <div className="mt-2.5 flex items-center gap-2">
-        <Badge tone="neutral">
-          <User className="h-3 w-3" /> {scenario.persona}
-        </Badge>
-        {running && <RunningPill />}
+      <p className="line-clamp-2 text-[13px] font-medium leading-snug text-fg">{scenario.title}</p>
+      <div className="flex items-center justify-between border-t border-hair pt-2">
+        <Badge tone="plain">{scenario.persona}</Badge>
+        {personaAvatar(scenario.persona)}
       </div>
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/* Board — columns are drag-reorderable (persisted)                    */
+/* Board — Stitch "Sprint QA Scenarios" with tinted, reorderable cols  */
 /* ------------------------------------------------------------------ */
 
 type ColumnId = "queued" | "failed" | "blocked" | "accepted";
@@ -329,31 +355,35 @@ const COLUMN_IDS: ColumnId[] = ["queued", "failed", "blocked", "accepted"];
 
 const COLUMN_META: Record<
   ColumnId,
-  { title: string; accent: string; iconColor: string; icon: React.ReactNode }
+  { title: string; dot: string; titleClass: string; countClass: string; colClass: string }
 > = {
   queued: {
     title: "In Testing / Queued",
-    accent: "border-t-info",
-    iconColor: "text-info",
-    icon: <CircleDot className="h-3.5 w-3.5" />,
+    dot: "bg-info",
+    titleClass: "col-title-failed",
+    countClass: "border-hair2 bg-panelhigh/70 text-fg2",
+    colClass: "col-tint",
   },
   failed: {
     title: "Failed — Needs Dev Fix",
-    accent: "border-t-bad",
-    iconColor: "text-bad",
-    icon: <XCircle className="h-3.5 w-3.5" />,
+    dot: "bg-bad",
+    titleClass: "col-title-failed",
+    countClass: "border-bad/30 bg-bad/10 text-bad",
+    colClass: "col-tint col-failed",
   },
   blocked: {
     title: "Blocked / Spec Ambiguous",
-    accent: "border-t-warn",
-    iconColor: "text-warn",
-    icon: <ShieldAlert className="h-3.5 w-3.5" />,
+    dot: "bg-magic",
+    titleClass: "col-title-blocked",
+    countClass: "border-magic/30 bg-magic/10 text-magic",
+    colClass: "col-tint col-blocked",
   },
   accepted: {
     title: "PO Accepted",
-    accent: "border-t-ok",
-    iconColor: "text-ok",
-    icon: <CheckCircle2 className="h-3.5 w-3.5" />,
+    dot: "bg-ok",
+    titleClass: "col-title-ok",
+    countClass: "border-ok/30 bg-ok/10 text-ok",
+    colClass: "col-tint col-ok",
   },
 };
 
@@ -363,10 +393,7 @@ function Column({
   unfilteredCount,
   hasActiveFilter,
   onResetFilters,
-  accent,
-  iconColor,
-  icon,
-  title,
+  meta,
   handleProps,
   dnd,
   isFullscreen,
@@ -377,10 +404,7 @@ function Column({
   unfilteredCount: number;
   hasActiveFilter: boolean;
   onResetFilters: () => void;
-  accent: string;
-  iconColor: string;
-  icon: React.ReactNode;
-  title: string;
+  meta: (typeof COLUMN_META)[ColumnId];
   handleProps: DragReorderApi["handleProps"];
   dnd: DragReorderApi;
   isFullscreen: boolean;
@@ -393,24 +417,26 @@ function Column({
     <section
       {...dnd.itemProps(id)}
       className={cx(
-        "glass flex min-h-36 flex-col rounded-xl border border-hair border-t-2 bg-panel/60 p-3 backdrop-blur-sm",
+        "glass flex min-h-36 flex-col rounded-lg border border-hair p-2.5",
+        meta.colClass,
         isFullscreen && "min-h-0",
-        accent,
         dnd.isDragging(id) && "opacity-40",
         dnd.isOver(id) && DROP_TARGET_RING
       )}
     >
-      <header className="mb-3 flex shrink-0 items-center gap-1.5 px-1">
-        <DragHandle handleProps={handleProps(id)} label={`Move "${title}" column`} />
-        <span className={iconColor}>{icon}</span>
-        <h2 className="min-w-0 flex-1 truncate text-xs font-semibold uppercase tracking-wider text-fg2">
-          {title}
+      <header className="mb-2.5 flex shrink-0 items-center gap-2 px-1 pb-1">
+        <DragHandle handleProps={handleProps(id)} label={`Move "${meta.title}" column`} />
+        <span className={cx("h-2 w-2 shrink-0 rounded-full", meta.dot, id === "queued" && "animate-pulse")} />
+        <h2 className={cx("min-w-0 flex-1 truncate text-[13px] font-semibold", meta.titleClass)}>
+          {meta.title}
         </h2>
-        <Badge tone="plain">{count}</Badge>
+        <span className={cx("shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px]", meta.countClass)}>
+          {count}
+        </span>
       </header>
       <div
         className={cx(
-          "flex flex-1 flex-col gap-3 pr-1",
+          "flex flex-1 flex-col gap-2.5 pr-0.5",
           isFullscreen ? "min-h-0 overflow-y-auto" : "max-h-[68vh] overflow-y-auto"
         )}
       >
@@ -666,19 +692,20 @@ export default function Board({
       className={cx(
         isFullscreen
           ? "fixed inset-0 z-40 flex flex-col bg-canvas/95 p-4 backdrop-blur-md sm:p-6"
-          : "glass w-full rounded-xl border border-hair bg-panel/40 p-4 backdrop-blur-sm"
+          : "glass w-full rounded-xl border border-hair bg-panel/50 p-4 backdrop-blur-sm"
       )}
     >
-      <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      {/* Board header — Stitch framing */}
+      <header className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {handleProps && !isFullscreen && (
             <DragHandle handleProps={handleProps("board")} label="Move QA board panel" />
           )}
           <KanbanSquare className="h-4 w-4 text-brand" />
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-fg2">
-            Sprint QA Board
+          <h2 className="text-[15px] font-semibold tracking-tight text-fg">
+            Sprint QA Scenarios
           </h2>
-          <Badge tone="plain">{scenarios.length + allQueued.length} scenarios</Badge>
+          <Badge tone="plain">{scenarios.length + allQueued.length} total</Badge>
           {openTicketCount > 0 && (
             <Badge tone="red">
               <TicketIcon className="h-3 w-3" /> {openTicketCount} open ticket
@@ -769,32 +796,26 @@ export default function Board({
       <div className={cx(isFullscreen && "min-h-0 flex-1 overflow-y-auto md:overflow-hidden")}>
         <div
           className={cx(
-            "grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4",
+            "grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-4",
             isFullscreen && "h-full"
           )}
         >
-          {order.map((id) => {
-            const meta = COLUMN_META[id];
-            return (
-              <Column
-                key={id}
-                id={id}
-                count={counts[id]}
-                unfilteredCount={unfilteredCounts[id]}
-                hasActiveFilter={hasActiveFilter}
-                onResetFilters={resetFilters}
-                accent={meta.accent}
-                iconColor={meta.iconColor}
-                icon={meta.icon}
-                title={meta.title}
-                handleProps={dnd.handleProps}
-                dnd={dnd}
-                isFullscreen={isFullscreen}
-              >
-                {bodies[id]}
-              </Column>
-            );
-          })}
+          {order.map((id) => (
+            <Column
+              key={id}
+              id={id}
+              count={counts[id]}
+              unfilteredCount={unfilteredCounts[id]}
+              hasActiveFilter={hasActiveFilter}
+              onResetFilters={resetFilters}
+              meta={COLUMN_META[id]}
+              handleProps={dnd.handleProps}
+              dnd={dnd}
+              isFullscreen={isFullscreen}
+            >
+              {bodies[id]}
+            </Column>
+          ))}
         </div>
       </div>
 

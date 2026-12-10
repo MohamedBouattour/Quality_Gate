@@ -9,14 +9,14 @@
 :root {
   color-scheme: dark;
 
-  /* Surfaces */
-  --canvas: #0b0e14; /* deepest background */
-  --panel: #191c22; /* card / panel */
-  --raised: #1d2026; /* panel header strips */
-  --panelhigh: #272a31; /* chips, raised controls */
-  --inset: #0d1017; /* consoles, code wells */
+  /* Surfaces (Stitch dark: Material surface-container ramp) */
+  --canvas: #0b0e14; /* surface-container-lowest */
+  --panel: #1d2026; /* surface-container — glass panels */
+  --raised: #191c22; /* surface-container-low — strips, cards */
+  --panelhigh: #272a31; /* surface-container-high — chips */
+  --inset: #0b0e14; /* consoles, code wells */
 
-  /* Hairline borders */
+  /* Hairline borders (outline-variant) */
   --hair: rgba(255, 255, 255, 0.07);
   --hair2: rgba(255, 255, 255, 0.14);
 
@@ -26,14 +26,18 @@
   --fg3: #71748a;
 
   /* Accents (semantic) */
-  --brand: #8b8dff;
-  --brandstrong: #5f61e8;
-  --ok: #4edea3;
+  --brand: #b9baff; /* primary */
+  --brandstrong: #6d5ce8;
+  --ok: #4edea3; /* tertiary */
   --warn: #ffc46b;
   --orange: #ffa657;
-  --bad: #ff8f88;
+  --bad: #ff9b93; /* error */
   --info: #7dd3fc;
-  --magic: #c9b6ff;
+  --magic: #d0bcff; /* secondary */
+
+  /* Primary button gradient (primary-container → secondary-container) */
+  --grada: #8083ff;
+  --gradb: #a259f7;
 
   /* Ambient glow colors (used by body glows) */
   --glow-a: rgba(129, 132, 255, 0.09);
@@ -46,7 +50,7 @@
 
   --canvas: #f4f5f8;
   --panel: #ffffff;
-  --raised: #fbfcfe;
+  --raised: #ffffff;
   --panelhigh: #eef0f5;
   --inset: #f8f9fc;
 
@@ -59,12 +63,15 @@
 
   --brand: #4f46e5;
   --brandstrong: #4338ca;
-  --ok: #059669;
+  --ok: #065f46;
   --warn: #b45309;
   --orange: #ea580c;
   --bad: #dc2626;
-  --info: #0369a1;
+  --info: #2563eb;
   --magic: #7c3aed;
+
+  --grada: #4f46e5;
+  --gradb: #7c3aed;
 
   --glow-a: rgba(79, 70, 229, 0.06);
   --glow-b: rgba(124, 58, 237, 0.05);
@@ -86,6 +93,8 @@
   --color-fg3: var(--fg3);
   --color-brand: var(--brand);
   --color-brandstrong: var(--brandstrong);
+  --color-grada: var(--grada);
+  --color-gradb: var(--gradb);
   --color-ok: var(--ok);
   --color-warn: var(--warn);
   --color-orange: var(--orange);
@@ -175,6 +184,46 @@ body::after {
   box-shadow:
     inset 0 1px 0 0 rgba(255, 255, 255, 0.8),
     0 8px 24px -16px rgba(15, 23, 42, 0.14);
+}
+
+/* ------------------------------------------------------------------ */
+/* Kanban column tints — neutral glass in dark, tinted in light        */
+/* (mirrors the two Stitch designs: dark uses uniform containers,      */
+/*  light tints Failed red / Blocked violet / Accepted green)          */
+/* ------------------------------------------------------------------ */
+.col-tint {
+  background: color-mix(in srgb, var(--panel) 60%, transparent);
+  border-color: var(--hair);
+}
+.col-title-failed,
+.col-title-blocked,
+.col-title-ok {
+  color: var(--fg);
+}
+.theme-light .col-tint {
+  background: color-mix(in srgb, var(--panelhigh) 55%, #fff);
+  border-color: var(--hair);
+}
+.theme-light .col-failed {
+  background: color-mix(in srgb, var(--bad) 6%, #fff);
+  border-color: color-mix(in srgb, var(--bad) 22%, transparent);
+}
+.theme-light .col-failed .col-title-failed {
+  color: #991b1b;
+}
+.theme-light .col-blocked {
+  background: color-mix(in srgb, var(--magic) 7%, #fff);
+  border-color: color-mix(in srgb, var(--magic) 25%, transparent);
+}
+.theme-light .col-blocked .col-title-blocked {
+  color: #5b21b6;
+}
+.theme-light .col-ok {
+  background: color-mix(in srgb, #10b981 6%, #fff);
+  border-color: color-mix(in srgb, #10b981 25%, transparent);
+}
+.theme-light .col-ok .col-title-ok {
+  color: #065f46;
 }
 
 /* Reduced motion respect */
