@@ -1,17 +1,31 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, ChevronDown, Copy, FileDown, Image, ListChecks, X } from "lucide-react";
-import { artifactUrl, type ScenarioRun } from "../api";
-import { Badge, Button, IconButton } from "../ds";
+import { Camera, Check, ChevronDown, Copy, FileDown, Image, ListChecks, Ticket as TicketIcon, X } from "lucide-react";
+import { artifactUrl, updateTicketStatus, type ScenarioRun, type Ticket, type TicketStatus } from "../api";
+import { Alert, Badge, Button, IconButton } from "../ds";
+import { formatTicketMarkdown, TICKET_STATUS_META, TICKET_TYPE_TONE } from "../ticketUtils";
 
 const SPEEDS = [0.5, 1, 1.5, 2];
 
 export default function ScenarioDrawer({
   scenario,
+  tickets = [],
+  onTicketUpdated,
   onClose,
 }: {
   scenario: ScenarioRun | null;
+  tickets?: Ticket[];
+  onTicketUpdated?: (ticket: Ticket) => void;
   onClose: () => void;
 }) {
+  useEffect(() => {
+    if (!scenario) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [scenario, onClose]);
+
   if (!scenario) return null;
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/60" onClick={onClose}>
@@ -42,7 +56,11 @@ export default function ScenarioDrawer({
           {/* Right pane: PO audit details */}
           <div className="space-y-4">
             <AcTable scenario={scenario} />
-            <DefectList scenario={scenario} />
+            {tickets.length > 0 ? (
+              <LinkedTickets tickets={tickets} onTicketUpdated={onTicketUpdated} />
+            ) : (
+              <DefectList scenario={scenario} />
+            )}
             <TraceAccordion scenario={scenario} />
           </div>
         </div>
@@ -158,6 +176,142 @@ function AcTable({ scenario }: { scenario: ScenarioRun }) {
         {scenario.acceptanceCriteriaResults.length === 0 && (
           <p className="p-3 text-xs text-slate-500">No ACs recorded.</p>
         )}
+      </div>
+    </section>
+  );
+}
+
+function LinkedTickets({
+  tickets,
+  onTicketUpdated,
+}: {
+  tickets: Ticket[];
+  onTicketUpdated?: (ticket: Ticket) => void;
+}) {
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function moveTicket(ticket: Ticket, nextStatus: TicketStatus) {
+    setBusyId(ticket.id);
+    setError(null);
+    try {
+      const updated = await updateTicketStatus(ticket.id, nextStatus);
+      onTicketUpdated?.(updated);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function copyTicket(ticket: Ticket) {
+    await navigator.clipboard.writeText(formatTicketMarkdown(ticket));
+    setCopiedId(ticket.id);
+    setTimeout(() => setCopiedId((prev) => (prev === ticket.id ? null : prev)), 1500);
+  }
+
+  return (
+    <section className="rounded-lg border border-slate-800">
+      <h3 className="flex items-center gap-2 border-b border-slate-800 px-3 py-2 text-sm font-semibold text-slate-200">
+        <TicketIcon className="h-4 w-4 text-indigo-400" />
+        Tracked Tickets ({tickets.length})
+      </h3>
+      {error && (
+        <div className="p-3 pb-0">
+          <Alert tone="error">{error}</Alert>
+        </div>
+      )}
+      <div className="divide-y divide-slate-800">
+        {tickets.map((t) => {
+          const stMeta = TICKET_STATUS_META[t.status];
+          const isBusy = busyId === t.id;
+          return (
+            <div key={t.id} className="space-y-2 p-3 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-mono text-[10px] text-slate-400">{t.id}</span>
+                <Badge tone={TICKET_TYPE_TONE[t.type]}>{t.type}</Badge>
+                <Badge tone={t.severity === "CRITICAL" ? "red" : t.severity === "MAJOR" ? "orange" : "amber"}>
+                  {t.severity}
+                </Badge>
+                <Badge tone={stMeta.tone}>{stMeta.label}</Badge>
+              </div>
+              <p className="font-semibold text-slate-100">{t.title}</p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="rounded bg-slate-900 p-2">
+                  <p className="mb-1 font-medium text-slate-500">Expected</p>
+                  <p className="text-slate-200">{t.expected}</p>
+                </div>
+                <div className="rounded bg-slate-900 p-2">
+                  <p className="mb-1 font-medium text-slate-500">Actual</p>
+                  <p className="text-red-200">{t.actual}</p>
+                </div>
+              </div>
+              {t.stepsToReproduce.length > 0 && (
+                <div>
+                  <p className="mb-1 font-medium text-slate-500">Steps to reproduce</p>
+                  <ol className="list-decimal space-y-0.5 pl-4 text-slate-300">
+                    {t.stepsToReproduce.map((s, i) => (
+                      <li key={i}>{s}</li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+              {t.consoleOrNetworkErrors && t.consoleOrNetworkErrors.length > 0 && (
+                <div>
+                  <p className="mb-1 font-medium text-slate-500">Console / network errors</p>
+                  <ul className="space-y-0.5 rounded bg-slate-950/80 p-2 font-mono text-[11px] text-red-300">
+                    {t.consoleOrNetworkErrors.map((e, i) => (
+                      <li key={i}>{e}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                {t.status !== "IN_PROGRESS" && (
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => moveTicket(t, "IN_PROGRESS")}
+                    className="rounded border border-sky-500/40 bg-sky-500/10 px-2 py-1 text-[10px] font-medium text-sky-200 hover:bg-sky-500/20 disabled:opacity-40"
+                  >
+                    {t.status === "DONE" ? "Reopen" : "Start"}
+                  </button>
+                )}
+                {t.status !== "DONE" && (
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => moveTicket(t, "DONE")}
+                    className="rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-[10px] font-medium text-emerald-200 hover:bg-emerald-500/20 disabled:opacity-40"
+                  >
+                    Done
+                  </button>
+                )}
+                {t.status === "IN_PROGRESS" && (
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => moveTicket(t, "TODO")}
+                    className="rounded border border-slate-700 px-2 py-1 text-[10px] text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+                  >
+                    To Do
+                  </button>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => copyTicket(t)}
+                  size="sm"
+                  className="ml-auto shrink-0 px-2 py-1 text-[10px]"
+                >
+                  {copiedId === t.id ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                  {copiedId === t.id ? "Copied!" : "Copy Markdown"}
+                </Button>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </section>
   );

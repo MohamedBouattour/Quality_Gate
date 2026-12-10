@@ -59,11 +59,11 @@ try {
     const userRef = findRef(snap, /Nom d'utilisateur|courriel|username/i, "textbox");
     const passRef = findRef(snap, /Mot de passe/i, "textbox");
     if (!userRef || !passRef) { outcome = "NO_LOGIN_FORM"; break; }
-    await call("browser_type", { element: "username field", ref: userRef, text: user, submit: false });
-    await call("browser_type", { element: "password field", ref: passRef, text: pass, submit: false });
+    await call("browser_type", { element: "username field", target: userRef, text: user, submit: false });
+    await call("browser_type", { element: "password field", target: passRef, text: pass, submit: false });
     const btnRef = findRef(snap, /Se connecter|Connexion|Sign in/i, "button");
     if (!btnRef) { outcome = "NO_SUBMIT_BUTTON"; break; }
-    await call("browser_click", { element: "submit button", ref: btnRef });
+    await call("browser_click", { element: "submit button", target: btnRef });
 
     for (let i = 0; i < 4; i++) {
       await sleep(2000);

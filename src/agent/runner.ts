@@ -6,6 +6,7 @@ import { extractJson } from "../llm/extractJson.js";
 import { createPlaywrightMcp, toOpenAiTools, type McpHandle } from "./mcp.js";
 import { PO_SYSTEM_PROMPT, buildScenarioBrief } from "./prompt.js";
 import { pruneSnapshots } from "./prune.js";
+import { validateScenarioRun } from "./validator.js";
 import { emitEvent } from "../events.js";
 import type {
   Defect,
@@ -16,6 +17,7 @@ import type {
   Severity,
   TraceEntry,
   UsersFile,
+  ValidationReport,
   Verdict,
 } from "../types.js";
 
@@ -31,6 +33,60 @@ const SKIP_PREVIEW_TOOLS = new Set([
   "browser_console_messages",
   "browser_network_requests",
 ]);
+
+/** Video-recording instrumentation. These never touch the app and must not
+ *  count against the scenario interaction cap (they are mandatory setup steps). */
+const VIDEO_ONLY_TOOLS = new Set([
+  "browser_start_video",
+  "browser_stop_video",
+  "browser_video_show_actions",
+  "browser_video_chapter",
+]);
+
+/** Field types accepted by Playwright MCP browser_fill_form. */
+const FILL_FORM_TYPES = new Set(["textbox", "checkbox", "radio", "combobox", "slider"]);
+
+/** Coerce model mistakes in tool arguments instead of failing the step
+ *  (e.g. browser_fill_form fields[1].type "spinbutton" is not a valid option). */
+function sanitizeToolArgs(name: string, args: Record<string, unknown>): Record<string, unknown> {
+  if (name === "browser_fill_form" && Array.isArray(args?.fields)) {
+    const fields = (args.fields as Array<Record<string, unknown>>).map((f) => ({
+      ...f,
+      type: typeof f?.type === "string" && FILL_FORM_TYPES.has(f.type) ? f.type : "textbox",
+    }));
+    return { ...args, fields };
+  }
+  return args;
+}
+
+/**
+ * The model often guesses an element's widget type wrong when filling forms
+ * ("Not a checkbox or radio button", "Element is not a <select> element").
+ * One retry with the offending field coerced to "textbox" salvages most of
+ * these steps; the model still adapts on its own when even that fails.
+ */
+async function retryFillFormAsTextbox(
+  mcp: McpHandle,
+  args: Record<string, unknown>,
+  errorText: string
+): Promise<{ result: unknown; changed: string[] } | null> {
+  if (!Array.isArray(args?.fields)) return null;
+  const fields = args.fields as Array<Record<string, unknown>>;
+  const ref = errorText.match(/aria-ref=([\w-]+)/)?.[1];
+  const changed: string[] = [];
+  const coerced = fields.map((f) => {
+    if (f?.type === "textbox") return f;
+    const isTarget = ref ? [f?.name, f?.target, f?.ref].includes(ref) : true;
+    if (isTarget) {
+      changed.push(String(f?.name ?? "?"));
+      return { ...f, type: "textbox" };
+    }
+    return f;
+  });
+  if (!changed.length) return null;
+  const result = await mcp.client.callTool({ name: "browser_fill_form", arguments: { ...args, fields: coerced } });
+  return { result, changed };
+}
 
 let frameSeq = 0;
 
@@ -226,6 +282,92 @@ function blockedVerdict(scenario: Scenario, personaKey: string, reason: string):
   );
 }
 
+const STATUS_RANK: Record<ScenarioStatus, number> = {
+  PASSED: 0,
+  NEEDS_CLARIFICATION: 1,
+  BLOCKED: 2,
+  FAILED: 3,
+};
+
+/**
+ * Merge the validator sub-agent's independent review into the executor's verdict.
+ * The validator can only make a verdict *worse* (never silently upgrade a failure),
+ * based on concrete findings in the logged process: failed/contradicted steps,
+ * missing evidence, or a login that was never actually verified.
+ */
+function mergeValidation(
+  verdict: Verdict,
+  validation: ValidationReport
+): Verdict & { validation: ValidationReport } {
+  const hardFailures = validation.steps.filter(
+    (s) =>
+      (s.verdict === "FAILED" || s.verdict === "ISSUE") &&
+      // Video-recording setup that errored before any page was open is
+      // instrumentation noise, not a test failure — never revise on it.
+      !VIDEO_ONLY_TOOLS.has(s.tool)
+  );
+  const blockingDefects = validation.missedDefects.filter((d) => d.severity !== "MINOR");
+  const loginContradicted = validation.loginVerified === false && verdict.status === "PASSED";
+  const shouldRevise =
+    !validation.agree ||
+    hardFailures.length > 0 ||
+    blockingDefects.length > 0 ||
+    loginContradicted ||
+    (verdict.status === "PASSED" && validation.evidenceGaps.length > 0);
+
+  if (!shouldRevise) return { ...verdict, validation };
+
+  let status = validation.revisedStatus;
+  if (!status) {
+    if (verdict.status === "PASSED") status = "FAILED";
+    else if (STATUS_RANK[validation.revisedStatus ?? "NEEDS_CLARIFICATION"] > STATUS_RANK[verdict.status]) {
+      status = validation.revisedStatus;
+    }
+  }
+  status = status ?? verdict.status;
+
+  const severityRank: Record<Severity, number> = { NONE: 0, MINOR: 1, MAJOR: 2, CRITICAL: 3 };
+  let severity = validation.revisedSeverity ?? verdict.severity;
+  for (const d of blockingDefects) {
+    if (severityRank[d.severity] > severityRank[severity]) severity = d.severity;
+  }
+  if (status === "PASSED" && severityRank[severity] > 0) status = "FAILED";
+
+  const notes: string[] = [];
+  if (loginContradicted) notes.push("Login was not verified as successful in the logged process.");
+  if (hardFailures.length) {
+    notes.push(
+      `Validator flagged step(s) ${hardFailures.map((s) => `#${s.step} (${s.tool})`).join(", ")}: ` +
+        hardFailures.slice(0, 2).map((s) => s.note).join(" ")
+    );
+  }
+  if (blockingDefects.length) {
+    notes.push(`Missed defects: ${blockingDefects.map((d) => d.title).join("; ")}`);
+  }
+  if (verdict.status === "PASSED" && validation.evidenceGaps.length) {
+    notes.push(`Evidence gaps: ${validation.evidenceGaps.slice(0, 3).join("; ")}`);
+  }
+
+  const merged: Verdict = {
+    ...verdict,
+    status,
+    severity,
+    summary: `${verdict.summary} [Validator] ${validation.rationale} ${notes.join(" ")}`.trim(),
+  };
+  if (status !== verdict.status && status === "FAILED" && verdict.status === "PASSED") {
+    merged.defects = [
+      ...verdict.defects,
+      ...blockingDefects.map((d) => ({
+        title: `[Validator] ${d.title}`,
+        stepsToReproduce: [],
+        expected: "Scenario should pass with verifiable evidence.",
+        actual: d.evidence,
+      })),
+    ];
+  }
+  return { ...merged, validation };
+}
+
 /** Delete the recorded video when the scenario passed (artifact cleanup per plan). */
 async function cleanupVideoIfPassed(scenarioId: string, status: ScenarioStatus): Promise<void> {
   if (status !== "PASSED") return;
@@ -277,6 +419,7 @@ export async function runScenario(
   let mcp: McpHandle | null = null;
   let verdict: Verdict | null = null;
   let stepsUsed = 0;
+  let appSteps = 0;
   let lastPageUrl: string | undefined;
 
   try {
@@ -291,20 +434,35 @@ export async function runScenario(
       },
     ];
 
-    for (let step = 1; step <= config.maxStepsPerScenario; step++) {
+    for (let step = 1; step <= config.maxStepsPerScenario * 2; step++) {
       if (opts.signal?.aborted) {
         verdict = blockedVerdict(scenario, personaKey, "Run stopped by user.");
         break;
       }
 
       stepsUsed = step;
-      const { content, toolCalls } = await chat(messages, openaiTools, {
-        phase: "run",
+      const chatOpts = {
+        phase: "run" as const,
         scenarioId: scenario.scenarioId,
         step,
-        think: opts.think,
+        think: opts.think ?? config.runThink,
         signal: opts.signal,
-      });
+      };
+      let chatResult: Awaited<ReturnType<typeof chat>>;
+      try {
+        chatResult = await chat(messages, openaiTools, chatOpts);
+      } catch (err) {
+        // Small models can loop forever in thinking mode. Retry the step once
+        // with thinking disabled instead of failing the whole scenario.
+        if (!/thinking loop/i.test((err as Error).message)) throw err;
+        emitEvent({
+          type: "log",
+          message: `${scenario.scenarioId}: thinking loop detected, retrying step without thinking…`,
+          at: new Date().toISOString(),
+        });
+        chatResult = await chat(messages, openaiTools, { ...chatOpts, think: false });
+      }
+      const { content, toolCalls } = chatResult;
 
       if (toolCalls.length === 0) {
         const parsed = tryParseVerdict(content, scenario, personaKey);
@@ -343,19 +501,42 @@ export async function runScenario(
         let resultText = "";
         let rawRes: unknown = null;
         try {
-          rawRes = await mcp!.client.callTool({ name: tc.name, arguments: tc.arguments });
+          rawRes = await mcp!.client.callTool({ name: tc.name, arguments: sanitizeToolArgs(tc.name, tc.arguments) });
           resultText = stringifyToolResult(rawRes);
           if ((rawRes as any)?.isError) ok = false;
         } catch (err) {
           ok = false;
           resultText = `Tool error: ${(err as Error).message}`;
         }
+        // Salvage browser_fill_form steps when the model mislabeled a widget type.
+        if (!ok && tc.name === "browser_fill_form") {
+          try {
+            const retry = await retryFillFormAsTextbox(mcp!, tc.arguments, resultText);
+            if (retry) {
+              rawRes = retry.result;
+              resultText = stringifyToolResult(rawRes);
+              ok = !(rawRes as any)?.isError;
+              resultText += `\n[auto-retry with ${retry.changed.join(", ")} coerced to textbox: ${ok ? "succeeded" : "still failed"}]`;
+            }
+          } catch {
+            /* keep the original error result */
+          }
+        }
         const maybeUrl = extractPageUrl(resultText) ?? (typeof tc.arguments?.url === "string" ? tc.arguments.url : undefined);
         if (maybeUrl) lastPageUrl = maybeUrl;
 
         const latencyMs = Date.now() - t0;
         const summary = summarizeResult(resultText);
-        trace.push({ step, tool: tc.name, args: tc.arguments, ok, latencyMs, summary });
+        trace.push({
+          step,
+          tool: tc.name,
+          args: tc.arguments,
+          ok,
+          latencyMs,
+          summary,
+          detail: resultText.slice(0, 1_500),
+          pageUrl: lastPageUrl,
+        });
         emitEvent({
           type: "tool-call",
           scenarioId: scenario.scenarioId,
@@ -380,6 +561,11 @@ export async function runScenario(
       }
 
       if (verdict) break;
+      // Video instrumentation (start/show/chapter/stop) is mandatory setup mandated
+      // by the system prompt — it never interacts with the app, so it does not
+      // consume the scenario's interaction budget.
+      if (toolCalls.some((tc) => !VIDEO_ONLY_TOOLS.has(tc.name))) appSteps++;
+      if (appSteps >= config.maxStepsPerScenario) break;
       pruneSnapshots(messages, config.snapshotsToKeep);
     }
 
@@ -387,8 +573,33 @@ export async function runScenario(
       verdict = blockedVerdict(
         scenario,
         personaKey,
-        `Step cap (${config.maxStepsPerScenario} interactions) reached without a final verdict; scenario incomplete.`
+        `Step cap (${config.maxStepsPerScenario} app interactions, ${stepsUsed} agent turns) reached without a final verdict; scenario incomplete.`
       );
+    }
+
+    // Validator sub-agent: an independent LLM pass re-checks every logged step
+    // (screen-agnostic — it reviews the recorded evidence, not the UI).
+    if (config.validateSteps) {
+      try {
+        const validation = await validateScenarioRun(scenario, personaKey, trace, {
+          think: opts.think,
+          signal: opts.signal,
+        });
+        if (validation) {
+          verdict = mergeValidation(verdict, validation);
+          emitEvent({
+            type: "log",
+            message: `Validator ${scenario.scenarioId}: ${validation.agree ? "agrees" : "revised"} — ${validation.rationale.slice(0, 160)}`,
+            at: new Date().toISOString(),
+          });
+        }
+      } catch (err) {
+        emitEvent({
+          type: "log",
+          message: `Validator ${scenario.scenarioId}: skipped (${(err as Error).message.slice(0, 120)})`,
+          at: new Date().toISOString(),
+        });
+      }
     }
   } catch (err) {
     verdict = verdict ?? blockedVerdict(scenario, personaKey, `Agent error: ${(err as Error).message}`);

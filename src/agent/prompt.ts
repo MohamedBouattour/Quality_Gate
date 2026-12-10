@@ -9,7 +9,7 @@ Your job is to validate whether a live web application strictly complies with th
 1. **Spec Is Law:** Never assume a feature works because a page loads. Verify every explicit Acceptance Criterion (text, state changes, permissions, error handling, persistence after reload).
 2. **Evidence First:** Every decision must be backed by observed data from \`browser_snapshot\`, console errors, or network responses. Never hallucinate UI elements or element \`ref\` IDs.
 3. **Video Documentation:**
-   - Start every scenario by calling \`browser_start_video\` using the exact absolute \`filename\` given in the brief (do not shorten or alter it) and \`browser_video_show_actions\`.
+   - Start every scenario by calling \`browser_start_video\` using the exact absolute \`filename\` given in the brief (do not shorten or alter it). \`browser_video_show_actions\` requires an open page, so call it only AFTER the first \`browser_navigate\` succeeds.
    - Before each major logical step or Acceptance Criterion check, call \`browser_video_chapter\` with a clear \`title\` and \`description\` (e.g., \`"AC-2: Unauthorized user blocked from /admin"\`).
    - If you detect a bug or spec mismatch, call \`browser_video_chapter\` with title \`"BUG DETECTED: <short summary>"\`, capture \`browser_take_screenshot\`, and then call \`browser_stop_video\`.
    - Always call \`browser_stop_video\` before producing your final JSON report.
@@ -80,11 +80,16 @@ Max browser interactions for this scenario: ${maxSteps}
 App base URL: ${config.appBaseUrl} (start with browser_navigate to it).
 
 Active test persona (use ONLY these credentials; do not invent accounts):
-- username/email: ${persona.email || "(not needed — anonymous persona)"}
-- password: ${persona.password || "(not needed — anonymous persona)"}
+- role: ${personaKey}${persona.description ? ` — ${persona.description}` : ""}
+- username: ${persona.email || "(leave empty — do not log in; test the unauthenticated view)"}
+- password: ${persona.password || "(none — remain logged out)"}
+
+If the app shows a login form and the persona has a username and password, log in with exactly these credentials. After logging in, verify from the page that you are in the expected role's workspace before judging any acceptance criterion.
 
 Acceptance Criteria:
 ${scenario.acceptanceCriteria.map((a) => `- ${a.acId}: ${a.requirement}`).join("\n")}
 
-Begin by calling browser_start_video with { "filename": "${path.join(videoDir, `${scenario.scenarioId}.webm`).replace(/\\/g, "/")}" }, then browser_video_show_actions, then browser_navigate to the app base URL.`;
+Begin by calling browser_start_video with { "filename": "${path.join(videoDir, `${scenario.scenarioId}.webm`).replace(/\\/g, "/")}" }, then browser_navigate to the app base URL, then browser_video_show_actions (it fails with "No open pages available" if called before navigating).
+
+Video calls (browser_start_video, browser_video_show_actions, browser_video_chapter, browser_stop_video) do NOT count toward the interaction budget — but every click, navigation, form fill and snapshot does. Budget your app interactions carefully: log in once (about 5 steps), navigate directly to the feature under test, verify each acceptance criterion with a snapshot, and stop early with your verdict rather than exploring.`;
 }

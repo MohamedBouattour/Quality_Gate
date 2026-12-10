@@ -35,10 +35,14 @@ export async function planScenarios(
   opts?: { think?: boolean; signal?: AbortSignal }
 ): Promise<Scenario[]> {
   const personaKeys = Object.keys(users.roles);
+  const personaList = personaKeys
+    .map((k) => `${k}${users.roles[k]?.description ? ` — ${users.roles[k].description}` : ""}`)
+    .join("; ");
   const userMessage = `PRODUCT SPECIFICATION:
 ${specText.slice(0, 300_000)}
 
-AVAILABLE PERSONAS (role keys only): ${personaKeys.join(", ")}
+AVAILABLE PERSONAS (role keys only, with description):
+${personaList}
 
 Produce the test scenario backlog JSON now.`;
 

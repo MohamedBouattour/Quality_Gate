@@ -1,16 +1,84 @@
 {
   "roles": {
-    "standard_buyer": {
-      "email": "buyer@test.local",
-      "password": "TestPassword123!"
-    },
-    "admin": {
-      "email": "admin@test.local",
-      "password": "AdminPassword123!"
-    },
-    "guest": {
+    "anonyme": {
       "email": "",
-      "password": ""
+      "password": "",
+      "description": "Visiteur non connecté — vérifie l'écran d'accès sans compte (ACC01 : messages « Identité non disponible. » et « Connectez-vous... »)"
+    },
+    "admin_it": {
+      "email": "medadmin",
+      "password": "8o1QVtnREAyRz4AF",
+      "description": "Administrateur IT national — Comptes, Design System, tous les écrans via le sélecteur Espace"
+    },
+    "dgpa": {
+      "email": "dgpa.validateur",
+      "password": "ZxWXNtmpBdqsCHKk",
+      "description": "DGPA nationale — gestion des comptes, invitations, rattachements, validation nationale, renvoi au CRDA, réouverture, Paramètres, Alertes"
+    },
+    "controleur": {
+      "email": "controleur.ministere",
+      "password": "H7GOBdwC7EYdJe21",
+      "description": "Contrôleur Ministère — écrans régionaux/nationaux et Alertes en lecture seule, aucune modification"
+    },
+    "crda_beja": {
+      "email": "crda.beja",
+      "password": "RB12MKMz9A2o8Eby",
+      "description": "CRDA Béja (TN-31) — validation régionale par centre et globale, corrections, Alertes du gouvernorat"
+    },
+    "crda_sfax": {
+      "email": "crda.sfax",
+      "password": "vIvnLDOaBy9mEE1H",
+      "description": "CRDA Sfax (TN-61) — second gouvernorat pour les tests de périmètre (ne voit pas Béja)"
+    },
+    "centre_cl0234": {
+      "email": "centre.cl0234",
+      "password": "uTDTGkFZzGTzNZem",
+      "description": "Centre Béja Nord CL0234 (TN-31) — séances (Web/Import/API), ajustements, expéditions vers UT-03"
+    },
+    "centre_cl0236": {
+      "email": "centre.cl0236",
+      "password": "hPTjd2dDcunWB9lz",
+      "description": "Centre Nefza CL0236 (TN-31) — second centre du même gouvernorat (tests de cloisonnement entre centres)"
+    },
+    "centre_cl0910": {
+      "email": "centre.cl0910",
+      "password": "YtQbNIXxACJte2fx",
+      "description": "Centre Sfax CL0910 (TN-61) — séances et expéditions vers UT-04"
+    },
+    "centre_cl0110": {
+      "email": "centre.cl0110",
+      "password": "ioSuQAjser12opr9",
+      "description": "Centre Le Kef CL0110 (TN-23) — expéditions vers UT-02, troisième gouvernorat"
+    },
+    "unite_ut03": {
+      "email": "unite.ut03",
+      "password": "A8mfwzJgiRiopjZf",
+      "description": "Unité Béja UT-03 — réceptions, rapprochement BL, litiges, ajustements, import Canal 2"
+    },
+    "unite_ut02": {
+      "email": "unite.ut02",
+      "password": "NINzJRjlrPH3JbYR",
+      "description": "Unité Le Kef UT-02 — réceptions des centres du Kef (cloisonnement entre unités)"
+    },
+    "unite_ut04": {
+      "email": "unite.ut04",
+      "password": "sWSLFMeek0e8XFkM",
+      "description": "Unité Sfax UT-04 — réceptions des centres de Sfax (cloisonnement entre unités)"
+    },
+    "compte_non_rattache_1": {
+      "email": "compte.nouveau",
+      "password": "04yvPVQlzf3bGgMR",
+      "description": "Compte connecté non rattaché — demande d'accès, puis rattachement dans Comptes (ACC02+)"
+    },
+    "compte_non_rattache_2": {
+      "email": "compte.nouveau2",
+      "password": "ObJkK19SjFSXoCuS",
+      "description": "Compte connecté non rattaché — un compte par test parallèle"
+    },
+    "compte_non_rattache_3": {
+      "email": "compte.nouveau3",
+      "password": "LTzvSvavp6GQu65w",
+      "description": "Compte connecté non rattaché — un compte par test parallèle"
     }
   }
 }

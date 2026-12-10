@@ -81,10 +81,15 @@ export const config = {
 
   artifactsDir: resolvePath(process.env.ARTIFACTS_DIR, "artifacts"),
 
-  maxStepsPerScenario: Number(process.env.MAX_STEPS ?? 18),
+  maxStepsPerScenario: Number(process.env.MAX_STEPS ?? 30),
   snapshotsToKeep: Number(process.env.SNAPSHOTS_TO_KEEP ?? 2),
   llmTimeoutMs: Number(process.env.LLM_TIMEOUT_MS ?? 300_000),
-  thinkingCharCap: Number(process.env.LLM_THINKING_CHAR_CAP ?? 24_000),
+  thinkingCharCap: Number(process.env.LLM_THINKING_CHAR_CAP ?? 48_000),
+  /** Executor thinking mode: on a 9B model it routinely burns 10-30k chars
+   *  (minutes of wall time) deliberating over widgets, and can loop entirely.
+   *  Disabled by default; the validator sub-agent still thinks. */
+  runThink: (process.env.LLM_RUN_THINK ?? "false").toLowerCase() !== "false",
+  validateSteps: (process.env.VALIDATE_STEPS ?? "true").toLowerCase() !== "false",
 
   serverPort: Number(process.env.PORT ?? 8787),
 

@@ -64,12 +64,36 @@ export interface TraceEntry {
   ok: boolean;
   latencyMs: number;
   summary: string;
+  /** Longer result excerpt kept for the validator sub-agent (not shown in the live feed). */
+  detail?: string;
+  pageUrl?: string;
+}
+
+/** One step as reviewed by the validator sub-agent. */
+export interface StepValidation {
+  step: number;
+  tool: string;
+  verdict: "OK" | "ISSUE" | "FAILED" | "INSUFFICIENT_EVIDENCE";
+  note: string;
+}
+
+/** Output of the validator sub-agent: an independent review of every logged step. */
+export interface ValidationReport {
+  steps: StepValidation[];
+  loginVerified?: boolean;
+  evidenceGaps: string[];
+  missedDefects: Array<{ title: string; severity: Severity; evidence: string }>;
+  agree: boolean;
+  revisedStatus?: ScenarioStatus;
+  revisedSeverity?: Severity;
+  rationale: string;
 }
 
 export interface ScenarioRun extends Verdict {
   trace: TraceEntry[];
   stepsUsed: number;
   durationMs: number;
+  validation?: ValidationReport;
 }
 
 export interface RunReport {
