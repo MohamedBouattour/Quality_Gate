@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Brain, Eye, EyeOff, FileText, ListTodo, Play, RefreshCw, Square } from "lucide-react";
-import { stopRun, triggerPlan, triggerRun, type BacklogScenario, type RunnerStatus, type SpecFileInfo } from "../api";
+import { stopRun, triggerAuto, triggerPlan, triggerRun, type BacklogScenario, type RunnerStatus, type SpecFileInfo } from "../api";
 import { Alert, Button, IconButton, Input, Label, Select, Tooltip, cx } from "../ds";
 
 /** Segmented two-option toggle used for Headless / Headed. */
@@ -102,6 +102,20 @@ export default function RunControls({
     setPending(true);
     try {
       const res = await triggerPlan({ specFile: selectedSpec || undefined, think });
+      if (res.error) setError(res.error);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function onAuto() {
+    if (busy || pending) return;
+    setError(null);
+    setPending(true);
+    try {
+      const res = await triggerAuto({ headed });
       if (res.error) setError(res.error);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -220,25 +234,6 @@ export default function RunControls({
           {think ? "Thinking: On" : "Thinking: Off"}
         </Button>
 
-        <Tooltip
-          id="plan-tooltip"
-          heading="Stage A — Generate Test Backlog"
-          description="Reads the selected spec file and test personas (config/users.json), then asks the local LLM to generate UAT scenarios and acceptance criteria into artifacts/backlog.json."
-        >
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onPlan}
-            disabled={busy || pending}
-            loading={planning}
-            aria-describedby="plan-tooltip"
-            title="Stage A: Generate UAT scenarios from the selected spec and personas"
-          >
-            {!planning && <ListTodo className="h-3.5 w-3.5 text-info" />}
-            {planning ? "Planning…" : "Plan"}
-          </Button>
-        </Tooltip>
-
         {status?.phase === "running" ? (
           <Tooltip
             id="stop-tooltip"
@@ -247,12 +242,13 @@ export default function RunControls({
           >
             <Button
               type="button"
-              variant="danger"
+              variant="outline"
               onClick={onStop}
               aria-describedby="stop-tooltip"
               title="Stop the active UAT run cleanly"
+              className="border-hair2 bg-panelhigh/70 text-fg2 hover:border-bad/40 hover:text-bad"
             >
-              <Square className="h-3.5 w-3.5 fill-current" />
+              <Square className="h-3.5 w-3.5" />
               Stop
             </Button>
           </Tooltip>
@@ -265,9 +261,10 @@ export default function RunControls({
               loading={pending}
               aria-haspopup="listbox"
               title="Run NRT: execute the checked scenarios (hover to choose)"
+              size="md"
             >
-              {!pending && <Play className="h-3.5 w-3.5 fill-current" />}
-              Run NRT{backlog.length ? ` (${effective.size}/${backlog.length})` : ""}
+              {!pending && <Play className="h-4 w-4 fill-current" />}
+              Run UAT{backlog.length ? ` (${effective.size}/${backlog.length})` : ""}
             </Button>
             {backlog.length > 0 && !busy && (
               <div className="invisible absolute right-0 top-full z-50 w-[26rem] pt-2 opacity-0 transition group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
@@ -303,6 +300,35 @@ export default function RunControls({
             )}
           </div>
         )}
+
+        <Tooltip
+          id="plan-tooltip"
+          heading="Stage A — Generate Test Backlog"
+          description="Simplifies the spec, adds the latest app discovery (artifacts/discovery.json) and asks the OpenRouter reasoning model (local Ollama fallback) for UAT scenarios. Streams live; takes several minutes. Replaces artifacts/backlog.json and clears old plans, reports and tickets."
+        >
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onPlan}
+            disabled={busy || pending}
+            loading={planning}
+            aria-describedby="plan-tooltip"
+            title="Generate the scenario backlog (OpenRouter reasoning model, streamed live)"
+          >
+            {!planning && <ListTodo className="h-3.5 w-3.5 text-magic" />}
+            {planning ? "Planning…" : "Plan"}
+          </Button>
+        </Tooltip>
+
+        <Tooltip
+          id="auto-tooltip"
+          heading="Autonomous PO loop"
+          description="1) Browse every account and describe screens (local LLM) → 2) reason scenarios from spec + discovery (OpenRouter) → 3) run NRT on every scenario → 4) write artifacts/report.md (local LLM). Long-running."
+        >
+          <Button type="button" variant="outline" onClick={onAuto} disabled={busy || pending} aria-describedby="auto-tooltip">
+            Auto
+          </Button>
+        </Tooltip>
 
         {displayError && (
           <Alert tone="error" className="max-w-md flex-1 py-1">

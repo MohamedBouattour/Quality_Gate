@@ -173,11 +173,11 @@ export default function LiveFeed({
 
   return (
     <Panel
-      title="Live activity (SSE)"
+      title="Live activity"
       icon={
         <Radio
           className={cx(
-            "h-3.5 w-3.5",
+            "h-4 w-4",
             isLive && !paused ? "animate-pulse text-ok" : "text-info"
           )}
         />
@@ -185,14 +185,15 @@ export default function LiveFeed({
       headerLeft={dragHandle}
       actions={
         <div className="flex items-center gap-1.5">
+          <span className="font-mono text-[10px] text-fg3">
+            {isLive && !paused ? "auto-scroll · " : ""}
+            {sourceEvents.length} event{sourceEvents.length === 1 ? "" : "s"}
+          </span>
           {counts.errors > 0 && (
             <Badge tone="red" className="font-mono text-[10px]">
               {counts.errors} err
             </Badge>
           )}
-          <Badge tone={sourceEvents.length ? "sky" : "neutral"} className="font-mono text-[10px]">
-            {sourceEvents.length}
-          </Badge>
           {events.length > 0 && (
             <IconButton
               label={paused ? "Resume live stream" : "Pause live stream"}
@@ -326,7 +327,17 @@ export default function LiveFeed({
                       {meta.label}
                     </Badge>
                     {e.scenarioId && (
-                      <span className="rounded bg-panelhigh/90 px-1.5 py-0.5 font-mono text-[10px] text-fg2">
+                      <span
+                        className={cx(
+                          "rounded px-1.5 py-0.5 font-mono text-[10px]",
+                          meta.tone === "emerald" && "bg-ok/15 text-ok",
+                          meta.tone === "red" && "bg-bad/15 text-bad",
+                          meta.tone === "violet" && "bg-magic/15 text-magic",
+                          meta.tone === "sky" && "bg-info/15 text-info",
+                          meta.tone === "amber" && "bg-warn/15 text-warn",
+                          meta.tone === "neutral" && "bg-panelhigh/90 text-fg2"
+                        )}
+                      >
                         {e.scenarioId}
                       </span>
                     )}

@@ -208,6 +208,15 @@ export async function triggerPlan(body?: {
   return res.json();
 }
 
+export async function triggerAuto(body?: { headed?: boolean; skipDiscovery?: boolean }): Promise<{ started?: boolean; error?: string }> {
+  const res = await fetch("/api/auto", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body ?? {}),
+  });
+  return res.json();
+}
+
 export async function triggerRun(body: {
   headed?: boolean;
   appBaseUrl?: string;

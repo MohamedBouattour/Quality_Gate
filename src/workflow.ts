@@ -61,6 +61,14 @@ export async function executeAuto(
   return report;
 }
 
+/** Derived state tied to the previous backlog (cached plans are keyed by scenarioId → must not leak into a new backlog). */
+export async function clearDerivedArtifacts(): Promise<void> {
+  const d = config.artifactsDir;
+  const rm = (p: string) => fs.rm(path.join(d, p), { recursive: true, force: true }).catch(() => {});
+  await Promise.all(["plans", "run-report.json", "tickets.json", "report.md", "live", "screenshots", "videos"].map(rm));
+  await emitEvent({ type: "log", message: "Cleared previous plans, run report, tickets and recordings (fresh backlog).", at: new Date().toISOString() });
+}
+
 export async function executePlan(opts: { think?: boolean; signal?: AbortSignal } = {}): Promise<Scenario[]> {
   const [users, spec] = await Promise.all([loadUsers(), readSpec()]);
   const matchedUrl = matchedAppUrl(config.specFile);
@@ -73,7 +81,7 @@ export async function executePlan(opts: { think?: boolean; signal?: AbortSignal 
     at: new Date().toISOString(),
   });
   const disc = await loadDiscovery();
-  const scenarios = await planScenarios(spec, users, { ...opts, discovery: disc ? renderDiscovery(disc) : undefined });
+  const scenarios = await planScenarios(spec, users, { ...opts, onValid: clearDerivedArtifacts, discovery: disc ? renderDiscovery(disc) : undefined });
   await emitEvent({
     type: "log",
     message: `Planner: saved ${scenarios.length} scenarios to backlog.json`,

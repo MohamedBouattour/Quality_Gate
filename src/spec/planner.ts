@@ -1,3 +1,4 @@
+import fs from "node:fs/promises";
 import path from "node:path";
 import { config } from "../config.js";
 import { chatSafe as chat } from "../llm/ollama.js";
@@ -41,7 +42,7 @@ Respond ONLY with a valid JSON object, no markdown fences:
 export async function planScenarios(
   specText: string,
   users: UsersFile,
-  opts?: { think?: boolean; signal?: AbortSignal; discovery?: string }
+  opts?: { think?: boolean; signal?: AbortSignal; discovery?: string; onValid?: () => Promise<void> }
 ): Promise<Scenario[]> {
   const simple = simplifySpec(specText);
   await emitEvent({
@@ -91,6 +92,8 @@ Produce the test scenario backlog JSON now.`;
   let feedback = "";
   for (let attempt = 1; attempt <= 3 && !list.length; attempt++) {
     const content = await askModel(feedback);
+    await fs.mkdir(config.artifactsDir, { recursive: true });
+    await fs.writeFile(path.join(config.artifactsDir, `planner-raw-${attempt}.txt`), content, "utf8").catch(() => {});
     try {
       const raw = extractJson(content);
       list = (Array.isArray(raw?.scenarios) ? raw.scenarios : []).filter(
@@ -127,6 +130,7 @@ Produce the test scenario backlog JSON now.`;
     });
   }
 
+  await opts?.onValid?.(); // only wipe old state once a valid new backlog exists
   await saveBacklog(scenarios, path.basename(config.specFile));
   return scenarios;
 }

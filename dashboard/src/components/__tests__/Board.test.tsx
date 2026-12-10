@@ -59,7 +59,7 @@ describe("Board", () => {
         onSelect={vi.fn()}
       />
     );
-    expect(screen.getByText("Sprint QA Board")).toBeInTheDocument();
+    expect(screen.getByText("Sprint QA Scenarios")).toBeInTheDocument();
     expect(screen.getByText(/In Testing \/ Queued/i)).toBeInTheDocument();
     expect(screen.getByText(/Failed — Needs Dev Fix/i)).toBeInTheDocument();
     expect(screen.getByText(/Blocked \/ Spec Ambiguous/i)).toBeInTheDocument();
