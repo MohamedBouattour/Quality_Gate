@@ -1,0 +1,36 @@
+{
+  "scenarioId": "ALT02-S1",
+  "hash": "03d2f09b2b57",
+  "model": "qwen3.5:9b",
+  "generatedAt": "2026-12-10T21:54:17.842Z",
+  "steps": [
+    {
+      "id": "s1",
+      "op": "goto",
+      "description": "Navigate to the Alerts page for role-based visibility test",
+      "value": "/trace-lait/alertes"
+    },
+    {
+      "id": "s2",
+      "op": "expectVisible",
+      "description": "Verify that alerts are visible for the current role (CRDA Béja)",
+      "target": {
+        "by": "text",
+        "name": "Alertes automatiques — Béja"
+      },
+      "acId": "AC-1",
+      "severity": "MAJOR"
+    },
+    {
+      "id": "s3",
+      "op": "expectVisible",
+      "description": "Verify that the alert count for 'Centre silencieux' is visible (part of AC-2 check)",
+      "target": {
+        "by": "text",
+        "name": "Centre silencieux 1"
+      },
+      "acId": "AC-2",
+      "severity": "MAJOR"
+    }
+  ]
+}

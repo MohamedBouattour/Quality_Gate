@@ -1,0 +1,24 @@
+{
+  "scenarioId": "TRA12-S1",
+  "hash": "8d3a4bd2ac90",
+  "model": "qwen3.5:9b",
+  "generatedAt": "2026-12-10T22:28:52.753Z",
+  "steps": [
+    {
+      "id": "s1",
+      "op": "expectText",
+      "description": "Menu horizontal visible (no truncation)",
+      "value": "Ma déclaration",
+      "acId": "AC-1",
+      "severity": "MAJOR"
+    },
+    {
+      "id": "s2",
+      "op": "expectText",
+      "description": "Horizontal scrolling content visible (no truncation)",
+      "value": "Expéditions récentes et confirmation par l'unité",
+      "acId": "AC-1",
+      "severity": "MAJOR"
+    }
+  ]
+}

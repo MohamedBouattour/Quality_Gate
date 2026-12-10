@@ -4,6 +4,7 @@ import { config } from "./config.js";
 import { chatSafe } from "./llm/ollama.js";
 import { emitEvent } from "./events.js";
 import type { RunReport } from "./types.js";
+import { loadDiscovery, qualityAverages } from "./discover/discover.js";
 
 export const summaryFile = () => path.join(config.artifactsDir, "report.md");
 
@@ -56,6 +57,12 @@ export async function writeSummary(report: RunReport, signal?: AbortSignal): Pro
     await emitEvent({ type: "log", message: `Report: local LLM unavailable (${(err as Error).message.slice(0, 80)}) — deterministic report`, at: new Date().toISOString() });
   }
   if (!md) md = deterministic(report);
+  const disc = await loadDiscovery();
+  const q = disc ? qualityAverages(disc) : null;
+  if (q && q.accessibility !== null) {
+    md += `\n\n## Accessibility & responsive scores\n\nAverage over discovered screens — accessibility **${q.accessibility}/100**, responsive **${q.responsive}/100** (measured at 375/768/1280px, scored by the local LLM).\n\n| Account | Screen | A11y | Responsive | Main issues |\n|---|---|---|---|---|\n` +
+      q.worst.map((r) => `| ${r.persona} | ${r.path} | ${r.a11y} | ${r.resp} | ${r.issues.join("; ").replace(/\|/g, "/")} |`).join("\n") + "\n";
+  }
   await fs.mkdir(config.artifactsDir, { recursive: true });
   await fs.writeFile(summaryFile(), md, "utf8");
   await emitEvent({ type: "log", message: "Report written to artifacts/report.md", at: new Date().toISOString() });

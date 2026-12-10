@@ -8,6 +8,7 @@ import { closeBrowser, openSession, resolveUrl } from "../exec/driver.js";
 import { ensureLoggedIn } from "../exec/auth.js";
 import { observePage } from "../exec/observe.js";
 import type { UsersFile } from "../types.js";
+import { collectSignals, scoreQuality, type QualityScore, type QualitySignals } from "./quality.js";
 
 export interface DiscoveredScreen {
   url: string;
@@ -21,6 +22,10 @@ export interface DiscoveredScreen {
   via: string;
   /** Local-LLM description grounded on the spec (fallback: deterministic). */
   description: string;
+  /** Measured in the browser while the screen was open (phone/tablet/desktop viewports). */
+  signals?: QualitySignals;
+  accessibility?: QualityScore;
+  responsive?: QualityScore;
 }
 
 export interface PersonaDiscovery {
@@ -132,6 +137,7 @@ async function snapshot(page: Page, via: string): Promise<DiscoveredScreen> {
     textSnippet: o.textSnippet.slice(0, 700),
     via,
     description: "",
+    signals: await collectSignals(page).catch(() => undefined),
   };
 }
 
@@ -259,6 +265,11 @@ export async function discoverApp(users: UsersFile, opts: DiscoverOpts = {}): Pr
       for (const s of entry.screens) {
         if (opts.signal?.aborted) break;
         s.description = await describeScreen(s, key, String(persona.description ?? ""), spec, opts.signal);
+        if (s.signals) {
+          const q = await scoreQuality(s.signals, s, opts.signal);
+          s.accessibility = q.accessibility;
+          s.responsive = q.responsive;
+        }
       }
     } catch (err) {
       if (opts.signal?.aborted) throw err;
@@ -288,6 +299,7 @@ export function renderDiscovery(d: Discovery, maxChars = 60_000): string {
     if (chrome.length) lines.push(`shared navigation/chrome: ${chrome.join("; ")}`);
     for (const s of p.screens) {
       lines.push(`- [${s.path}] ${s.headings.slice(0, 2).join(" / ") || s.title} (via ${s.via}): ${s.description}`);
+      if (s.accessibility && s.responsive) lines.push(`    quality: a11y ${s.accessibility.score}/100, responsive ${s.responsive.score}/100`);
       const btns = s.controls.filter((c) => !chrome.includes(c)).slice(0, 14).join("; ");
       if (btns) lines.push(`    controls: ${btns}`);
       if (s.alerts.length) lines.push(`    messages: ${s.alerts.slice(0, 3).join(" | ")}`);
@@ -295,4 +307,14 @@ export function renderDiscovery(d: Discovery, maxChars = 60_000): string {
   }
   const text = lines.join("\n");
   return text.length > maxChars ? text.slice(0, maxChars) + "\n…(truncated)" : text;
+}
+
+export function qualityAverages(d: Discovery): { accessibility: number | null; responsive: number | null; worst: Array<{ persona: string; path: string; a11y: number; resp: number; issues: string[] }> } {
+  const rows: Array<{ persona: string; path: string; a11y: number; resp: number; issues: string[] }> = [];
+  for (const [persona, p] of Object.entries(d.personas))
+    for (const s of p.screens)
+      if (s.accessibility && s.responsive)
+        rows.push({ persona, path: s.path, a11y: s.accessibility.score, resp: s.responsive.score, issues: [...s.accessibility.issues.slice(0, 2), ...s.responsive.issues.slice(0, 2)] });
+  const avg = (f: (r: (typeof rows)[number]) => number) => (rows.length ? Math.round(rows.reduce((n, r) => n + f(r), 0) / rows.length) : null);
+  return { accessibility: avg((r) => r.a11y), responsive: avg((r) => r.resp), worst: [...rows].sort((a, b) => a.a11y + a.resp - (b.a11y + b.resp)).slice(0, 8) };
 }

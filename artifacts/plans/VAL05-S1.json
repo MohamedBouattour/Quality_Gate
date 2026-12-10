@@ -1,0 +1,45 @@
+{
+  "scenarioId": "VAL05-S1",
+  "hash": "c930d6aa8bde",
+  "model": "qwen3.5:9b",
+  "generatedAt": "2026-12-10T22:00:20.219Z",
+  "steps": [
+    {
+      "id": "s1",
+      "op": "goto",
+      "description": "Navigate to alerts page",
+      "value": "https://trace-lait.wall-street.cloud/trace-lait/alerts"
+    },
+    {
+      "id": "s2",
+      "op": "click",
+      "description": "Open monthly validation modal",
+      "target": {
+        "by": "role",
+        "name": "Validation mensuelle",
+        "role": "button"
+      }
+    },
+    {
+      "id": "s3",
+      "op": "expectVisible",
+      "description": "Validation interface is visible",
+      "target": {
+        "by": "text",
+        "name": "Validation mensuelle"
+      },
+      "acId": "AC-1",
+      "severity": "MAJOR"
+    },
+    {
+      "id": "s4",
+      "op": "click",
+      "description": "Click first 'Traiter' button to trigger validation for an alert with warning only",
+      "target": {
+        "by": "role",
+        "name": "Traiter",
+        "role": "button"
+      }
+    }
+  ]
+}

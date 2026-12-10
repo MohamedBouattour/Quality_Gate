@@ -1,0 +1,63 @@
+{
+  "scenarioId": "REC13-S1",
+  "hash": "2298b2d94b27",
+  "model": "qwen3.5:9b",
+  "generatedAt": "2026-12-10T21:28:11.442Z",
+  "steps": [
+    {
+      "id": "s1",
+      "op": "goto",
+      "description": "Navigate to the application root URL",
+      "value": "https://trace-lait.wall-street.cloud/trace-lait"
+    },
+    {
+      "id": "s2",
+      "op": "click",
+      "description": "Enter the reception module",
+      "target": {
+        "by": "role",
+        "name": "Réceptions",
+        "role": "button"
+      },
+      "value": ""
+    },
+    {
+      "id": "s3",
+      "op": "fill",
+      "description": "Set reception date to 2026-12-10",
+      "target": {
+        "by": "label",
+        "name": "Date de réception*"
+      },
+      "value": "2026-12-10"
+    },
+    {
+      "id": "s4",
+      "op": "fill",
+      "description": "Set delivery note number to a valid value",
+      "target": {
+        "by": "label",
+        "name": "N° bon de livraison*"
+      },
+      "value": "BL-2026-001"
+    },
+    {
+      "id": "s1",
+      "op": "click",
+      "description": "Click 'Afficher la liste' to view the reception details",
+      "target": {
+        "by": "role",
+        "name": "Afficher la liste",
+        "role": "button"
+      }
+    },
+    {
+      "id": "s2",
+      "op": "expectText",
+      "description": "Verify that the reception is accepted and appears in the center screen as the prime base (AC-1)",
+      "value": "Accepté",
+      "acId": "AC-1",
+      "severity": "MAJOR"
+    }
+  ]
+}
