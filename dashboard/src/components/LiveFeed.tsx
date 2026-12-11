@@ -15,7 +15,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import type { LiveEvent } from "../api";
+import { scenarioLogUrl, type LiveEvent } from "../api";
 import { Badge, EmptyState, IconButton, Panel, cx } from "../ds";
 
 type FilterKind = "all" | "errors" | "tools" | "scenarios";
@@ -37,9 +37,9 @@ function classifyEvent(e: LiveEvent): EventMeta {
       isError: !ok,
       category: "tools",
       icon: ok ? (
-        <CheckCircle2 className="h-3.5 w-3.5 text-ok" />
+        <CheckCircle2 className="icon-xs text-ok" />
       ) : (
-        <AlertCircle className="h-3.5 w-3.5 text-bad" />
+        <AlertCircle className="icon-xs text-bad" />
       ),
     };
   }
@@ -49,7 +49,7 @@ function classifyEvent(e: LiveEvent): EventMeta {
       label: "scenario start",
       isError: false,
       category: "scenarios",
-      icon: <Play className="h-3.5 w-3.5 text-info" />,
+      icon: <Play className="icon-xs text-info" />,
     };
   }
   if (e.type === "scenario-end") {
@@ -59,7 +59,7 @@ function classifyEvent(e: LiveEvent): EventMeta {
       label: e.status ? e.status.toLowerCase() : "scenario end",
       isError: failed,
       category: "scenarios",
-      icon: <Flag className={cx("h-3.5 w-3.5", failed ? "text-bad" : "text-magic")} />,
+      icon: <Flag className={cx("icon-xs", failed ? "text-bad" : "text-magic")} />,
     };
   }
   if (e.type === "error" || e.ok === false) {
@@ -68,7 +68,7 @@ function classifyEvent(e: LiveEvent): EventMeta {
       label: e.type || "error",
       isError: true,
       category: "other",
-      icon: <AlertCircle className="h-3.5 w-3.5 text-bad" />,
+      icon: <AlertCircle className="icon-xs text-bad" />,
     };
   }
   return {
@@ -76,7 +76,7 @@ function classifyEvent(e: LiveEvent): EventMeta {
     label: e.type,
     isError: false,
     category: "other",
-    icon: <Terminal className="h-3.5 w-3.5 text-info" />,
+    icon: <Terminal className="icon-xs text-info" />,
   };
 }
 
@@ -177,7 +177,7 @@ export default function LiveFeed({
       icon={
         <Radio
           className={cx(
-            "h-4 w-4",
+            "icon-sm",
             isLive && !paused ? "animate-pulse text-ok" : "text-info"
           )}
         />
@@ -200,7 +200,7 @@ export default function LiveFeed({
               onClick={togglePause}
               className={cx(paused && "bg-warn/10 text-warn hover:bg-warn/20")}
             >
-              {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+              {paused ? <Play className="icon-xs" /> : <Pause className="icon-xs" />}
             </IconButton>
           )}
           {onClear && events.length > 0 && (
@@ -213,7 +213,7 @@ export default function LiveFeed({
                 onClear();
               }}
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Trash2 className="icon-xs" />
             </IconButton>
           )}
         </div>
@@ -255,7 +255,7 @@ export default function LiveFeed({
           </div>
 
           <div className="relative ml-auto min-w-[120px] flex-1 sm:max-w-[180px]">
-            <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-fg3" />
+            <Search className="pointer-events-none absolute left-2 top-1/2 icon-2xs -translate-y-1/2 text-fg3" />
             <input
               type="text"
               value={query}
@@ -271,7 +271,7 @@ export default function LiveFeed({
                 aria-label="Clear search"
                 className="absolute right-1.5 top-1/2 -translate-y-1/2 text-fg3 hover:text-fg2"
               >
-                <X className="h-3 w-3" />
+                <X className="icon-2xs" />
               </button>
             )}
           </div>
@@ -379,9 +379,9 @@ export default function LiveFeed({
 
                 <span className="mt-0.5 shrink-0 text-fg3/80 transition-colors group-hover:text-fg2">
                   {isExpanded ? (
-                    <ChevronDown className="h-3.5 w-3.5" />
+                    <ChevronDown className="icon-xs" />
                   ) : (
-                    <ChevronRight className="h-3.5 w-3.5" />
+                    <ChevronRight className="icon-xs" />
                   )}
                 </span>
               </button>
@@ -413,12 +413,12 @@ export default function LiveFeed({
                     >
                       {copiedKey === rowKey ? (
                         <>
-                          <Check className="h-3 w-3 text-ok" />
+                          <Check className="icon-2xs text-ok" />
                           Copied
                         </>
                       ) : (
                         <>
-                          <Copy className="h-3 w-3" />
+                          <Copy className="icon-2xs" />
                           Copy JSON
                         </>
                       )}
@@ -429,6 +429,7 @@ export default function LiveFeed({
                       {e.pageUrl}
                     </p>
                   )}
+                  <EventDetail e={e} />
                 </div>
               )}
             </div>
@@ -438,7 +439,7 @@ export default function LiveFeed({
         {sourceEvents.length === 0 && (
           <div className="p-4">
             <EmptyState
-              icon={<Radio className="h-5 w-5" />}
+              icon={<Radio className="icon-md" />}
               title="Waiting for agent events…"
               hint={'Click "Run UAT" above or run `po-agent run`.'}
             />
@@ -462,5 +463,44 @@ export default function LiveFeed({
         )}
       </div>
     </Panel>
+  );
+}
+
+/** Step detail for tool-call events: what was targeted, what was expected and what the page really showed. */
+function EventDetail({ e }: { e: LiveEvent }) {
+  const rows: Array<[string, string]> = [];
+  if (e.description) rows.push(["step", e.description]);
+  if (e.target) rows.push(["target", JSON.stringify(e.target)]);
+  if (e.value !== undefined) rows.push(["value", e.value]);
+  if (e.acId) rows.push(["criterion", e.acId]);
+  if (e.expected) rows.push(["expected", e.expected]);
+  if (e.actual) rows.push(["actual", e.actual]);
+  return (
+    <div className="mt-2 space-y-1">
+      {rows.length > 0 && (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+          {rows.map(([k, v]) => (
+            <div key={k} className="contents">
+              <dt className="font-medium text-fg3">{k}</dt>
+              <dd className={cx("whitespace-pre-wrap break-words font-mono text-[10px]", k === "actual" && e.ok === false ? "text-bad" : "text-fg2")}>
+                {v}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <div className="flex flex-wrap gap-3 pt-1 text-[10px]">
+        {e.screenshot && (
+          <a className="text-info hover:underline" href={`/api/artifacts/screenshots/${encodeURIComponent(e.screenshot)}`} target="_blank" rel="noreferrer">
+            Failure screenshot
+          </a>
+        )}
+        {e.scenarioId && (
+          <a className="text-info hover:underline" href={scenarioLogUrl(e.scenarioId)} target="_blank" rel="noreferrer">
+            Full JSON log ({e.scenarioId})
+          </a>
+        )}
+      </div>
+    </div>
   );
 }

@@ -1,0 +1,86 @@
+{
+  "scenarioId": "ACC12-S1",
+  "hash": "12f985016daf",
+  "model": "qwen3.5:9b",
+  "generatedAt": "2026-12-11T10:51:11.682Z",
+  "steps": [
+    {
+      "id": "s1",
+      "op": "goto",
+      "description": "Navigate to the centre declaration page",
+      "value": "/"
+    },
+    {
+      "id": "s2",
+      "op": "fill",
+      "description": "Fill collection date with a valid date for the current centre (CL0236)",
+      "target": {
+        "by": "label",
+        "name": "Date de collecte*"
+      },
+      "value": "2026-12-11"
+    },
+    {
+      "id": "s3",
+      "op": "fill",
+      "description": "Fill accepted quantity with a valid number",
+      "target": {
+        "by": "label",
+        "name": "Quantité acceptée au centre (L)*"
+      },
+      "value": "100"
+    },
+    {
+      "id": "s4",
+      "op": "fill",
+      "description": "Fill rejected quantity with 0",
+      "target": {
+        "by": "label",
+        "name": "Quantité refusée (L)"
+      },
+      "value": "0"
+    },
+    {
+      "id": "s5",
+      "op": "select",
+      "description": "Select 'Non testé' for antibiotics test",
+      "target": {
+        "by": "label",
+        "name": "Test antibiotiques"
+      },
+      "value": "Non testé"
+    },
+    {
+      "id": "s6",
+      "op": "click",
+      "description": "Click the submit button to attempt declaration",
+      "target": {
+        "by": "role",
+        "name": "Déclarer la séance",
+        "role": "button"
+      },
+      "value": ""
+    },
+    {
+      "id": "s1",
+      "op": "expectText",
+      "description": "Assert that a validation error for the required 'Justification' field is shown instead of the business rejection message.",
+      "target": {
+        "by": "text",
+        "name": "error_message",
+        "role": "alert"
+      },
+      "value": "Requise si la quantité s'écarte fortement de l'historique du centre",
+      "acId": "AC-1",
+      "severity": "MAJOR"
+    },
+    {
+      "id": "s8",
+      "op": "expectNoText",
+      "description": "Assert that no success message or data modification confirmation appears (AC-2: Aucune donnée du centre CL0234 modifiée)",
+      "value": "Demande envoyée",
+      "acId": "AC-2",
+      "severity": "CRITICAL"
+    }
+  ]
+}

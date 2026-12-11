@@ -1,5 +1,5 @@
 /**
- * Drag-and-drop primitives (native HTML5 DnD — no dependencies).
+ * Drag-and-drop primitives (native HTML5 DnD ÔÇö no dependencies).
  * `useDragReorder` makes any list of ids reorderable by dragging.
  * Dragging is armed by pressing a handle so page text stays selectable.
  */
@@ -144,7 +144,7 @@ export function DragHandle({
         (className ?? "")
       }
     >
-      <GripVertical className="h-3.5 w-3.5" />
+      <GripVertical className="icon-xs" />
     </button>
   );
 }

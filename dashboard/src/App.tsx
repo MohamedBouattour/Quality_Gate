@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
   CheckCircle2,
@@ -11,6 +11,7 @@ import {
   Sun,
 } from "lucide-react";
 import Board from "./components/Board";
+import type { ScenarioProgress } from "./ticketUtils";
 import ScenarioDrawer from "./components/ScenarioDrawer";
 import LiveFeed from "./components/LiveFeed";
 import ChatWithPo from "./components/ChatWithPo";
@@ -79,6 +80,7 @@ export default function App() {
   const [report, setReport] = useState<RunReport | null>(null);
   const [backlog, setBacklog] = useState<BacklogScenario[]>([]);
   const [events, setEvents] = useState<LiveEvent[]>([]);
+  const [progress, setProgress] = useState<Record<string, ScenarioProgress>>({});
   const [status, setStatus] = useState<RunnerStatus | null>(null);
   const [frame, setFrame] = useState<LiveFrame | null>(null);
   const [specs, setSpecs] = useState<SpecFileInfo[]>([]);
@@ -129,6 +131,17 @@ export default function App() {
       (r) => setReport(r),
       (e) => {
         if (e.type === "frame") return;
+        if (e.type === "run-start") setProgress({});
+        else if (e.scenarioId && (e.type === "scenario-start" || e.type === "tool-call" || e.type === "scenario-end")) {
+          const id = e.scenarioId;
+          const at = Date.parse(e.at) || Date.now();
+          setProgress((prev) => {
+            const cur = prev[id] ?? { startedAt: at, step: 0 };
+            if (e.type === "scenario-start") return { ...prev, [id]: { startedAt: at, step: 0 } };
+            if (e.type === "tool-call") return { ...prev, [id]: { ...cur, step: e.step ?? cur.step, tool: e.tool, ok: e.ok } };
+            return { ...prev, [id]: { ...cur, done: true } };
+          });
+        }
         setEvents((prev) => {
           const next = [...prev, e];
           return next.length > 120 ? next.slice(-120) : next;
@@ -210,6 +223,24 @@ export default function App() {
   const live = phase !== "idle";
   const phaseLabel = { idle: "Idle", planning: "Planning", running: "Running UAT" }[phase];
 
+  // Latest runner activity for the live preview panel — real status, not just the
+  // last frame snapshot. Frame events are excluded (the preview already gets them
+  // via the dedicated `frame` channel). Falls back to frame fields in the panel
+  // after a page reload, when events aren't replayed.
+  const ACTIVITY_TYPES = new Set(["scenario-start", "tool-call", "scenario-end", "run-start", "run-end"]);
+  const lastEvent = useMemo(() => {
+    for (let i = events.length - 1; i >= 0; i--) {
+      if (ACTIVITY_TYPES.has(events[i].type)) return events[i];
+    }
+    return null;
+  }, [events]);
+  const lastScenarioEnd = useMemo(() => {
+    for (let i = events.length - 1; i >= 0; i--) {
+      if (events[i].type === "scenario-end") return events[i];
+    }
+    return null;
+  }, [events]);
+
   const panels: Record<string, React.ReactNode> = {
     preview: (
       <LiveBrowserPreview
@@ -217,6 +248,10 @@ export default function App() {
         phase={phase}
         headed={status?.headed ?? false}
         appBaseUrl={status?.appBaseUrl ?? "http://localhost:3000"}
+        lastEvent={lastEvent}
+        lastScenarioEnd={lastScenarioEnd}
+        lastError={status?.lastError ?? null}
+        runStartedAt={status?.startedAt ?? null}
         dragHandle={<DragHandle handleProps={layoutDnd.handleProps("preview")} label={`Move ${PANEL_LABEL.preview}`} />}
       />
     ),
@@ -230,6 +265,10 @@ export default function App() {
         tickets={tickets}
         onTicketsChange={setTickets}
         drawerOpen={Boolean(selected)}
+        progress={progress}
+        runnerPhase={phase}
+        headed={status?.headed}
+        humanMode={status?.humanMode}
       />
     ),
     stream: (
@@ -267,7 +306,7 @@ export default function App() {
         <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-grada to-gradb shadow-md shadow-black/30">
-              <Activity className="h-5 w-5 text-white" strokeWidth={2.4} />
+              <Activity className="icon-md text-white" strokeWidth={2.4} />
             </span>
             <div className="leading-tight">
               <div className="flex items-center gap-2">
@@ -276,7 +315,7 @@ export default function App() {
                 </h1>
                 <span
                   className={cx(
-                    "flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium",
+                    "flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[11px] font-medium",
                     live ? "border-ok/40 bg-ok/10 text-ok" : "border-hair2 bg-panelhigh/60 text-fg3"
                   )}
                 >
@@ -289,7 +328,7 @@ export default function App() {
                   {phaseLabel}
                 </span>
               </div>
-              <p className="mt-0.5 font-mono text-[11px] text-fg3">
+              <p className="mt-0.5 font-mono text-[12px] text-fg3">
                 Sprint QA Board · run {report?.runId ?? "—"} · started{" "}
                 {report?.startedAt ? new Date(report.startedAt).toLocaleTimeString() : "—"}
               </p>
@@ -299,25 +338,25 @@ export default function App() {
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <Stat
               className="hidden md:flex"
-              icon={<Cpu className="h-3.5 w-3.5" />}
+              icon={<Cpu className="icon-xs" />}
               label="Model"
               value={report?.model ?? status?.model ?? "—"}
               tone="neutral"
             />
             <Stat
-              icon={<CheckCircle2 className="h-3.5 w-3.5" />}
+              icon={<CheckCircle2 className="icon-xs" />}
               label="Pass rate"
               value={`${passRate}%`}
               tone="emerald"
             />
             <Stat
-              icon={<Clock className="h-3.5 w-3.5" />}
+              icon={<Clock className="icon-xs" />}
               label="Spec compat"
               value={`${avgScore}`}
               tone="violet"
             />
             <Stat
-              icon={<ShieldAlert className="h-3.5 w-3.5" />}
+              icon={<ShieldAlert className="icon-xs" />}
               label="Critical blockers"
               value={`${criticals}`}
               tone={criticals > 0 ? "red" : "neutral"}
@@ -328,7 +367,7 @@ export default function App() {
               label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
               onClick={toggleTheme}
             >
-              {theme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+              {theme === "dark" ? <Sun className="icon-xs" /> : <Moon className="icon-xs" />}
             </IconButton>
           </div>
         </div>
@@ -346,7 +385,7 @@ export default function App() {
       {/* ------------------------------------------------------------ */}
       {/* Draggable panel grid                                         */}
       {/* ------------------------------------------------------------ */}
-      <main className="mx-auto w-full max-w-[1600px] px-4 py-5 sm:px-6">
+      <main className="mx-auto w-full max-w-[100rem] px-4 py-5 sm:px-6">
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2 xl:grid-cols-12 xl:grid-flow-row-dense">
           {layout.map((id) => (
             <div
@@ -364,10 +403,10 @@ export default function App() {
           ))}
         </div>
 
-        <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-fg3">
-          <ListTodo className="h-3 w-3" />
+        <p className="mt-4 flex items-center justify-center gap-1.5 text-[12px] text-fg3">
+          <ListTodo className="icon-2xs" />
           Drag panel grips to rearrange — layout is saved locally.
-          <PlayCircle className="ml-2 h-3 w-3" />
+          <PlayCircle className="ml-2 icon-2xs" />
           Drag board column grips to reorder stages.
         </p>
       </main>

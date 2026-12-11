@@ -12,6 +12,8 @@ export const ASSERT_OPS = [
   "expectVisible",
   "expectHidden",
   "expectText",
+  /** Negative check: the page text must NOT contain `value` (e.g. "no request created" -> no "Demande envoyée"). */
+  "expectNoText",
   "expectUrl",
   "expectValue",
   "expectCount",
@@ -272,6 +274,7 @@ export function validatePlan(raw: unknown, scenarioId: string, validAcIds: strin
       if (!step.url) errors.push(`${at} (expectUrl): needs url`);
     }
     if (op === "expectText" && step.value === undefined) errors.push(`${at} (expectText): needs value`);
+    if (op === "expectNoText" && !str(step.value)) errors.push(`${at} (expectNoText): needs value (the text that must NOT appear)`);
     if (op === "expectText" && step.value) {
       // Spec placeholders are formats, not literal text: keep the fixed prefix.
       const cut = stripPlaceholders(step.value);

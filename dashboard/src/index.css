@@ -23,7 +23,7 @@
   /* Text */
   --fg: #e1e2eb;
   --fg2: #a2a5b8;
-  --fg3: #71748a;
+  --fg3: #8b90a9; /* muted — ≥4.5:1 on --panel/--raised for AA small text */
 
   /* Accents (semantic) */
   --brand: #b9baff; /* primary */
@@ -59,7 +59,7 @@
 
   --fg: #171e2e;
   --fg2: #566074;
-  --fg3: #8b94a7;
+  --fg3: #667085; /* muted — ≥4.5:1 on white for AA small text */
 
   --brand: #4f46e5;
   --brandstrong: #4338ca;
@@ -109,6 +109,19 @@
 /* ------------------------------------------------------------------ */
 /* Base                                                                */
 /* ------------------------------------------------------------------ */
+
+/* Large hi-res monitors (e.g. 27" 4K LG): scale the whole rem-based UI up
+   so icons/text/spacing grow instead of staying phone-sized. */
+@media (min-width: 1800px) {
+  html {
+    font-size: 18px;
+  }
+}
+@media (min-width: 2400px) {
+  html {
+    font-size: 20px;
+  }
+}
 
 html,
 body,
@@ -234,4 +247,32 @@ body::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Fluid icon sizes — lucide svgs are vector, so they stay perfectly   */
+/* crisp at any size/DPI; these clamps make them scale from phone      */
+/* (small, space-efficient) up to large desktop (comfortably visible)  */
+/* instead of being locked to 12–14px forever.                         */
+/* ------------------------------------------------------------------ */
+
+@utility icon-2xs {
+  /* replaces h-3 w-3 (12px) */
+  width: clamp(0.75rem, 0.68rem + 0.25vw, 1rem);
+  height: clamp(0.75rem, 0.68rem + 0.25vw, 1rem);
+}
+@utility icon-xs {
+  /* replaces h-3.5 w-3.5 (14px) */
+  width: clamp(0.875rem, 0.76rem + 0.35vw, 1.15rem);
+  height: clamp(0.875rem, 0.76rem + 0.35vw, 1.15rem);
+}
+@utility icon-sm {
+  /* replaces h-4 w-4 (16px) */
+  width: clamp(1rem, 0.88rem + 0.4vw, 1.35rem);
+  height: clamp(1rem, 0.88rem + 0.4vw, 1.35rem);
+}
+@utility icon-md {
+  /* replaces h-5 w-5 (20px) */
+  width: clamp(1.25rem, 1.08rem + 0.55vw, 1.7rem);
+  height: clamp(1.25rem, 1.08rem + 0.55vw, 1.7rem);
 }

@@ -11,6 +11,7 @@ import { estimateTokens } from "../util.js";
 import { executeAuto, executePlan, executeRun } from "../workflow.js";
 import { loadDiscovery } from "../discover/discover.js";
 import { summaryFile } from "../summary.js";
+import { liveStream } from "../exec/liveStream.js";
 import type { LiveFrame, RunReport, RunnerStatus, TicketStatus } from "../types.js";
 
 const SPEC_EXT_RE = /\.(md|markdown|txt|json)$/i;
@@ -161,6 +162,7 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
     model: config.model,
     numCtx: config.numCtx,
     think: config.runThink,
+    humanMode: config.humanMode,
     startedAt: null,
     lastError: null,
   };
@@ -334,6 +336,34 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
     res.json(status);
   });
 
+  /**
+   * Real-time browser video as MJPEG (multipart/x-mixed-replace): an <img> pointed here plays the
+   * Chrome screencast of the page under test (cursor, typing, navigation). Frames only flow while a
+   * scenario runs in this process; the static /api/live/latest frame remains the fallback.
+   */
+  app.get("/api/live/stream", (req, res) => {
+    const boundary = "poframe";
+    res.writeHead(200, {
+      "content-type": `multipart/x-mixed-replace; boundary=${boundary}`,
+      "cache-control": "no-store, no-cache, must-revalidate",
+      connection: "keep-alive",
+      pragma: "no-cache",
+    });
+    const write = (frame: Buffer) => {
+      try {
+        res.write(`--${boundary}\r\ncontent-type: image/jpeg\r\ncontent-length: ${frame.length}\r\n\r\n`);
+        res.write(frame);
+        res.write("\r\n");
+      } catch {
+        /* client went away */
+      }
+    };
+    // Recent frame first, so the image is not blank until the page repaints.
+    if (liveStream.latest && Date.now() - liveStream.latestAt < 60_000) write(liveStream.latest);
+    liveStream.on("frame", write);
+    req.on("close", () => liveStream.off("frame", write));
+  });
+
   app.get("/api/live/latest", async (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.json(await readLatestFrame());
@@ -475,6 +505,10 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
     if (typeof body.think === "boolean") {
       status.think = body.think;
     }
+    if (typeof body.humanMode === "boolean") {
+      config.humanMode = body.humanMode;
+      status.humanMode = body.humanMode;
+    }
 
     activeAbort = new AbortController();
     status.phase = "running";
@@ -511,6 +545,10 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
     const matchedUrl = applySpecAppMatch(config.specFile);
     if (matchedUrl) status.appBaseUrl = matchedUrl;
     if (typeof body.headed === "boolean") status.headed = body.headed;
+    if (typeof body.humanMode === "boolean") {
+      config.humanMode = body.humanMode;
+      status.humanMode = body.humanMode;
+    }
     activeAbort = new AbortController();
     status.phase = "planning";
     status.startedAt = new Date().toISOString();

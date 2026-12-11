@@ -1,0 +1,78 @@
+{
+  "scenarioId": "PIL01-S1",
+  "hash": "3eee963d36fb",
+  "model": "qwen3.5:9b",
+  "generatedAt": "2026-12-11T11:58:25.078Z",
+  "steps": [
+    {
+      "id": "s1",
+      "op": "goto",
+      "description": "Navigate to dashboard page",
+      "value": "/tableau-de-bord"
+    },
+    {
+      "id": "s2",
+      "op": "expectText",
+      "description": "Verify national scope (Kairouan reference region)",
+      "value": "Région de référence Kairouan Validé le 03/12/2026",
+      "acId": "AC-1",
+      "severity": "MAJOR"
+    },
+    {
+      "id": "s3",
+      "op": "expectText",
+      "description": "Verify CRDA limited to governorate (implied by single region context and data structure)",
+      "value": "Kairouan",
+      "acId": "AC-1",
+      "severity": "MAJOR"
+    },
+    {
+      "id": "s4",
+      "op": "expectText",
+      "description": "Verify collected today morning session detail",
+      "value": "Collecté (L) : 37 645 L",
+      "acId": "AC-2",
+      "severity": "MAJOR"
+    },
+    {
+      "id": "s5",
+      "op": "expectText",
+      "description": "Verify collected today evening session detail",
+      "value": "Usiné (L) : 29 630 L",
+      "acId": "AC-2",
+      "severity": "MAJOR"
+    },
+    {
+      "id": "s6",
+      "op": "expectText",
+      "description": "Verify margin between collection and processing in Liters",
+      "value": "Acceptation : 78",
+      "acId": "AC-2",
+      "severity": "MAJOR"
+    },
+    {
+      "id": "s7",
+      "op": "expectText",
+      "description": "Verify margin percentage",
+      "value": "7,5 % d",
+      "acId": "AC-2",
+      "severity": "MAJOR"
+    },
+    {
+      "id": "s8",
+      "op": "expectText",
+      "description": "Verify active centers count (two sessions implied by morning/evening data)",
+      "value": "37 645 L",
+      "acId": "AC-2",
+      "severity": "MAJOR"
+    },
+    {
+      "id": "s9",
+      "op": "expectText",
+      "description": "Verify alerts for last 7 days exist (check alert button or list)",
+      "value": "Alertes",
+      "acId": "AC-2",
+      "severity": "MINOR"
+    }
+  ]
+}

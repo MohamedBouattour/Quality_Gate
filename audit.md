@@ -57,7 +57,7 @@ flowchart LR
 | `exec/verdict.ts` | `computeVerdict` (pure function) | no |
 | `exec/runScripted.ts` | Orchestration, plan cache, dashboard events (same contract) | no |
 
-DSL: actions `goto fill click select check press`; assertions `expectVisible expectHidden expectText expectUrl expectValue expectCount expectEnabled` (each carries `acId` + severity); control `checkpoint`.
+DSL: actions `goto fill click select check press`; assertions `expectVisible expectHidden expectText expectNoText expectUrl expectValue expectCount expectEnabled` (each carries `acId` + severity); control `checkpoint`.
 
 ## 4. Measured (live smoke, local form fixture, real model)
 

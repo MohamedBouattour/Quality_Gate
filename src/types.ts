@@ -12,6 +12,11 @@ export interface Scenario {
   acceptanceCriteria: AcceptanceCriterion[];
   /** Test-data management: when set, the scenario is reported BLOCKED with this reason without running. */
   skipReason?: string;
+  /**
+   * Scenario IDs that must PASS earlier in the same run because they create the state this scenario needs
+   * (e.g. ACC05 needs the access request that ACC03 submits). Dependents are blocked when a setup did not pass.
+   */
+  setup?: string[];
 }
 
 export interface Persona {
@@ -173,13 +178,33 @@ export interface RunnerStatus {
   model: string;
   numCtx: number;
   think: boolean;
+  /** Training-video mode: visible cursor, human-paced typing and step captions. */
+  humanMode?: boolean;
   startedAt: string | null;
   lastError: string | null;
 }
 
 export type AgentEvent =
   | { type: "scenario-start"; scenarioId: string; title: string; persona: string; at: string }
-  | { type: "tool-call"; scenarioId: string; step: number; tool: string; ok: boolean; latencyMs: number; summary: string; at: string }
+  | {
+      type: "tool-call";
+      scenarioId: string;
+      step: number;
+      tool: string;
+      ok: boolean;
+      latencyMs: number;
+      summary: string;
+      at: string;
+      /** Optional step detail (scripted executor), shown in the dashboard feed and its "Copy JSON". */
+      description?: string;
+      target?: Record<string, unknown>;
+      value?: string;
+      acId?: string;
+      expected?: string;
+      actual?: string;
+      pageUrl?: string;
+      screenshot?: string;
+    }
   | ({ type: "frame" } & LiveFrame)
   | LlmStreamEvent
   | { type: "scenario-end"; scenarioId: string; status: ScenarioStatus; severity: Severity; at: string }

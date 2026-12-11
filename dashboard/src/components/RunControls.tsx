@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Brain, Eye, EyeOff, FileText, ListTodo, Play, RefreshCw, Square } from "lucide-react";
+import { Brain, Eye, EyeOff, MousePointer2, FileText, ListTodo, Play, RefreshCw, Square } from "lucide-react";
 import { stopRun, triggerAuto, triggerPlan, triggerRun, type BacklogScenario, type RunnerStatus, type SpecFileInfo } from "../api";
 import { Alert, Button, IconButton, Input, Label, Select, Tooltip, cx } from "../ds";
 
@@ -64,12 +64,14 @@ export default function RunControls({
   const [appUrl, setAppUrl] = useState(status?.appBaseUrl ?? "http://localhost:3000");
   const [headed, setHeaded] = useState(status?.headed ?? false);
   const [think, setThink] = useState(status?.think ?? false);
+  const [humanMode, setHumanMode] = useState(status?.humanMode ?? false);
   // Sync form state from server status during render (avoids cascading effect renders).
   const [syncedFrom, setSyncedFrom] = useState(status);
   if (status !== syncedFrom) {
     setSyncedFrom(status);
     if (status?.appBaseUrl) setAppUrl(status.appBaseUrl);
     if (status?.headed !== undefined) setHeaded(status.headed);
+    if (status?.humanMode !== undefined) setHumanMode(status.humanMode);
   }
   // null = "all scenarios"; otherwise explicit selection (unchecked ids are skipped)
   const [selected, setSelected] = useState<Set<string> | null>(null);
@@ -115,7 +117,7 @@ export default function RunControls({
     setError(null);
     setPending(true);
     try {
-      const res = await triggerAuto({ headed });
+      const res = await triggerAuto({ headed, humanMode });
       if (res.error) setError(res.error);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -139,6 +141,7 @@ export default function RunControls({
         specFile: selectedSpec || undefined,
         think,
         scenarioIds: backlog.length ? [...effective] : undefined,
+        humanMode,
       });
       if (res.error) setError(res.error);
     } catch (err) {
@@ -164,7 +167,7 @@ export default function RunControls({
         {/* Spec combo box */}
         <div className="flex items-center gap-1.5">
           <Label htmlFor="active-spec-file">
-            <FileText className="mr-1 inline h-3.5 w-3.5 text-brand" />
+            <FileText className="mr-1 inline icon-xs text-brand" />
             Spec
           </Label>
           <Select
@@ -186,7 +189,7 @@ export default function RunControls({
             )}
           </Select>
           <IconButton label="Refresh spec files" onClick={onRefreshSpecs} disabled={busy}>
-            <RefreshCw className="h-3.5 w-3.5" />
+            <RefreshCw className="icon-xs" />
           </IconButton>
         </div>
 
@@ -206,8 +209,8 @@ export default function RunControls({
 
         <Segmented
           options={[
-            { id: "headless", label: "Headless", icon: <EyeOff className="h-3.5 w-3.5" /> },
-            { id: "headed", label: "Headed", icon: <Eye className="h-3.5 w-3.5" /> },
+            { id: "headless", label: "Headless", icon: <EyeOff className="icon-xs" /> },
+            { id: "headed", label: "Headed", icon: <Eye className="icon-xs" /> },
           ]}
           value={headed ? "headed" : "headless"}
           onChange={(id) => setHeaded(id === "headed")}
@@ -230,8 +233,29 @@ export default function RunControls({
               : "border-hair2 bg-panelhigh/60 text-fg3 hover:bg-panelhigh"
           }
         >
-          <Brain className="h-3.5 w-3.5" />
+          <Brain className="icon-xs" />
           {think ? "Thinking: On" : "Thinking: Off"}
+        </Button>
+
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setHumanMode((v) => !v)}
+          disabled={busy}
+          aria-pressed={humanMode}
+          title={
+            humanMode
+              ? "Human-like: visible cursor, natural mouse moves, key-by-key typing and step captions — recorded in the videos (slower)"
+              : "Fast mode: direct actions, no cursor or captions"
+          }
+          className={
+            humanMode
+              ? "border-brand/40 bg-brand/10 text-brand hover:bg-brand/20"
+              : "border-hair2 bg-panelhigh/60 text-fg3 hover:bg-panelhigh"
+          }
+        >
+          <MousePointer2 className="icon-xs" />
+          {humanMode ? "Human-like: On" : "Human-like: Off"}
         </Button>
 
         {status?.phase === "running" ? (
@@ -248,7 +272,7 @@ export default function RunControls({
               title="Stop the active UAT run cleanly"
               className="border-hair2 bg-panelhigh/70 text-fg2 hover:border-bad/40 hover:text-bad"
             >
-              <Square className="h-3.5 w-3.5" />
+              <Square className="icon-xs" />
               Stop
             </Button>
           </Tooltip>
@@ -263,7 +287,7 @@ export default function RunControls({
               title="Run NRT: execute the checked scenarios (hover to choose)"
               size="md"
             >
-              {!pending && <Play className="h-4 w-4 fill-current" />}
+              {!pending && <Play className="icon-sm fill-current" />}
               Run UAT{backlog.length ? ` (${effective.size}/${backlog.length})` : ""}
             </Button>
             {backlog.length > 0 && !busy && (
@@ -315,7 +339,7 @@ export default function RunControls({
             aria-describedby="plan-tooltip"
             title="Generate the scenario backlog (OpenRouter reasoning model, streamed live)"
           >
-            {!planning && <ListTodo className="h-3.5 w-3.5 text-magic" />}
+            {!planning && <ListTodo className="icon-xs text-magic" />}
             {planning ? "Planning…" : "Plan"}
           </Button>
         </Tooltip>

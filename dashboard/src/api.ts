@@ -117,6 +117,7 @@ export interface RunnerStatus {
   model: string;
   numCtx?: number;
   think?: boolean;
+  humanMode?: boolean;
   startedAt: string | null;
   lastError: string | null;
 }
@@ -135,7 +136,20 @@ export interface LiveEvent {
   severity?: Severity;
   message?: string;
   pageUrl?: string;
+  /** Step detail (tool-call events from the scripted executor). */
+  description?: string;
+  target?: Record<string, unknown>;
+  value?: string;
+  acId?: string;
+  expected?: string;
+  actual?: string;
+  screenshot?: string;
   at: string;
+}
+
+/** Full per-scenario JSON log written by the executor (artifacts/logs/<scenarioId>.json). */
+export function scenarioLogUrl(scenarioId: string): string {
+  return `/api/artifacts/logs/${encodeURIComponent(scenarioId.replace(/[^\w.-]/g, "_"))}.json`;
 }
 
 export async function fetchReport(): Promise<RunReport> {
@@ -208,7 +222,7 @@ export async function triggerPlan(body?: {
   return res.json();
 }
 
-export async function triggerAuto(body?: { headed?: boolean; skipDiscovery?: boolean }): Promise<{ started?: boolean; error?: string }> {
+export async function triggerAuto(body?: { headed?: boolean; skipDiscovery?: boolean; humanMode?: boolean }): Promise<{ started?: boolean; error?: string }> {
   const res = await fetch("/api/auto", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -223,6 +237,7 @@ export async function triggerRun(body: {
   specFile?: string;
   think?: boolean;
   scenarioIds?: string[];
+  humanMode?: boolean;
 }): Promise<{ started?: boolean; error?: string }> {
   const res = await fetch("/api/run", {
     method: "POST",

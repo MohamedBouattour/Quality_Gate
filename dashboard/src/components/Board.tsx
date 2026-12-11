@@ -11,6 +11,7 @@ import {
   Loader2,
   Maximize2,
   Minimize2,
+  RotateCcw,
   Search,
   ShieldAlert,
   Ticket as TicketIcon,
@@ -18,11 +19,13 @@ import {
   XCircle,
 } from "lucide-react";
 import {
+  triggerRun,
   updateTicketStatus,
   type BacklogScenario,
   type ScenarioRun,
   type ScenarioStatus,
   type Severity,
+  type RunnerPhase,
   type Ticket,
   type TicketStatus,
 } from "../api";
@@ -41,7 +44,13 @@ import {
   type BadgeTone,
   type DragReorderApi,
 } from "../ds";
-import { formatTicketMarkdown, TICKET_STATUS_META, TICKET_TYPE_TONE } from "../ticketUtils";
+import {
+  formatElapsed,
+  formatTicketMarkdown,
+  TICKET_STATUS_META,
+  TICKET_TYPE_TONE,
+  type ScenarioProgress,
+} from "../ticketUtils";
 
 /* ------------------------------------------------------------------ */
 /* Mapping tables (severity / status → tone + icon)                    */
@@ -55,10 +64,10 @@ const SEVERITY_TONE: Record<Severity, BadgeTone> = {
 };
 
 const STATUS_META: Record<ScenarioStatus, { tone: BadgeTone; icon: React.ReactNode }> = {
-  PASSED: { tone: "emerald", icon: <CheckCircle2 className="h-3 w-3" /> },
-  FAILED: { tone: "red", icon: <XCircle className="h-3 w-3" /> },
-  BLOCKED: { tone: "amber", icon: <ShieldAlert className="h-3 w-3" /> },
-  NEEDS_CLARIFICATION: { tone: "amber", icon: <ShieldAlert className="h-3 w-3" /> },
+  PASSED: { tone: "emerald", icon: <CheckCircle2 className="icon-2xs" /> },
+  FAILED: { tone: "red", icon: <XCircle className="icon-2xs" /> },
+  BLOCKED: { tone: "amber", icon: <ShieldAlert className="icon-2xs" /> },
+  NEEDS_CLARIFICATION: { tone: "amber", icon: <ShieldAlert className="icon-2xs" /> },
 };
 
 /** Deterministic persona avatar tint (Stitch uses per-persona colored circles). */
@@ -106,12 +115,17 @@ function TicketControlsRow({
   copiedId,
   onMove,
   onCopy,
+  onRetry,
+  retryBlockedReason,
 }: {
   ticket: Ticket;
   busyId: string | null;
   copiedId: string | null;
   onMove: (ticket: Ticket, nextStatus: TicketStatus) => void;
   onCopy: (ticket: Ticket) => void;
+  onRetry?: (ticket: Ticket) => void;
+  /** When set, Retry is disabled and this is shown as its tooltip. */
+  retryBlockedReason?: string | null;
 }) {
   const isBusy = busyId === ticket.id;
   const isCopied = copiedId === ticket.id;
@@ -148,12 +162,23 @@ function TicketControlsRow({
           To Do
         </button>
       )}
+      {onRetry && (
+        <button
+          type="button"
+          disabled={isBusy || Boolean(retryBlockedReason)}
+          title={retryBlockedReason ?? `Re-run scenario ${ticket.scenarioId}`}
+          onClick={() => onRetry(ticket)}
+          className="inline-flex items-center gap-1 rounded-md border border-brand/30 bg-brand/10 px-2 py-0.5 text-[10px] font-medium text-brand transition hover:bg-brand/20 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <RotateCcw className="icon-2xs" /> Retry
+        </button>
+      )}
       <button
         type="button"
         onClick={() => onCopy(ticket)}
         className="ml-auto inline-flex items-center gap-1 rounded-md border border-hair2 px-2 py-0.5 text-[10px] text-fg2 transition hover:bg-panelhigh"
       >
-        {isCopied ? <Check className="h-3 w-3 text-ok" /> : <Copy className="h-3 w-3" />}
+        {isCopied ? <Check className="icon-2xs text-ok" /> : <Copy className="icon-2xs" />}
         {isCopied ? "Copied" : "Copy"}
       </button>
     </div>
@@ -164,6 +189,128 @@ function TicketControlsRow({
 /* Cards — Stitch card anatomy: mono id + severity chip / title /      */
 /* footer meta + persona avatar                                        */
 /* ------------------------------------------------------------------ */
+
+/** Stable color per epic, so cards and ticket groups of one epic read as one scope. */
+export function epicColor(epic: string): string {
+  let hash = 0;
+  for (const ch of epic) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
+  return `hsl(${Math.abs(hash) % 360} 70% 55%)`;
+}
+
+function EpicChip({ epic }: { epic: string }) {
+  if (!epic) return null;
+  const color = epicColor(epic);
+  return (
+    <span
+      className="inline-flex max-w-full items-center gap-1 truncate rounded-full border px-1.5 py-0.5 text-[10px] font-medium"
+      style={{ borderColor: color, color }}
+      title={`Epic: ${epic}`}
+    >
+      <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: color }} />
+      <span className="truncate">{epic}</span>
+    </span>
+  );
+}
+
+/** All tickets of one scenario, grouped: one Retry re-runs the scenario (and so re-checks every ticket). */
+function TicketGroup({
+  scenarioId,
+  epic,
+  tickets,
+  busyId,
+  copiedId,
+  onMove,
+  onCopy,
+  onRetryScenario,
+  retryBlockedReason,
+  className,
+}: {
+  scenarioId: string;
+  epic: string;
+  tickets: Ticket[];
+  busyId: string | null;
+  copiedId: string | null;
+  onMove: (ticket: Ticket, nextStatus: TicketStatus) => void;
+  onCopy: (ticket: Ticket) => void;
+  onRetryScenario?: (scenarioId: string) => void;
+  retryBlockedReason?: string | null;
+  className?: string;
+}) {
+  if (tickets.length === 0) return null;
+  const color = epic ? epicColor(epic) : undefined;
+  const open = tickets.filter((t) => t.status !== "DONE").length;
+  return (
+    <div className={cx("space-y-2", className)} style={color ? { boxShadow: `inset 3px 0 0 ${color}` } : undefined}>
+      <div className="flex items-center gap-2 pl-2">
+        <TicketIcon className="icon-2xs text-fg3" />
+        <span className="text-[11px] font-medium text-fg2">
+          {tickets.length} ticket{tickets.length === 1 ? "" : "s"}
+          {open > 0 && open < tickets.length && <span className="text-fg3"> · {open} open</span>}
+        </span>
+        {onRetryScenario && (
+          <button
+            type="button"
+            disabled={busyId === `scenario:${scenarioId}` || Boolean(retryBlockedReason)}
+            title={retryBlockedReason ?? `Re-run ${scenarioId}: re-checks all ${tickets.length} ticket(s) of this scenario`}
+            onClick={() => onRetryScenario(scenarioId)}
+            className="ml-auto inline-flex items-center gap-1 rounded-md border border-brand/30 bg-brand/10 px-2 py-0.5 text-[10px] font-medium text-brand transition hover:bg-brand/20 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <RotateCcw className="icon-2xs" /> Retry scenario
+          </button>
+        )}
+      </div>
+      {tickets.map((t) => (
+        <div key={t.id} className="space-y-1.5 pl-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-mono text-[10px] text-fg3">{t.id}</span>
+            <Badge tone={TICKET_TYPE_TONE[t.type]}>{t.type}</Badge>
+            <Badge tone={TICKET_STATUS_META[t.status].tone}>{TICKET_STATUS_META[t.status].label}</Badge>
+            {tickets.length > 1 && <span className="min-w-0 flex-1 truncate text-[11px] text-fg2">{t.title}</span>}
+          </div>
+          <TicketControlsRow ticket={t} busyId={busyId} copiedId={copiedId} onMove={onMove} onCopy={onCopy} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Live step / elapsed-time readout for a scenario being (re)run. */
+function RetryProgress({
+  progress,
+  baseline,
+}: {
+  progress?: ScenarioProgress;
+  baseline?: { stepsUsed: number; durationMs: number };
+}) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  const step = progress?.step ?? 0;
+  const elapsed = progress ? now - progress.startedAt : 0;
+  const pct = baseline?.stepsUsed ? Math.min(95, Math.round((step / baseline.stepsUsed) * 100)) : null;
+  return (
+    <div className="space-y-1 rounded-md border border-brand/30 bg-brand/5 px-2 py-1.5" role="status" aria-live="polite">
+      <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-brand">
+        <span className="flex items-center gap-1">
+          <Loader2 className="icon-2xs animate-spin" />
+          {progress ? `Retrying · step ${step}${baseline?.stepsUsed ? ` / ~${baseline.stepsUsed}` : ""}` : "Retrying · starting…"}
+        </span>
+        <span>
+          {formatElapsed(elapsed)}
+          {baseline?.durationMs ? ` / ~${formatElapsed(baseline.durationMs)}` : ""}
+        </span>
+      </div>
+      {pct !== null && <ProgressBar value={pct} />}
+      {progress?.tool && (
+        <p className={cx("truncate font-mono text-[10px]", progress.ok === false ? "text-bad" : "text-fg3")}>
+          {progress.tool}
+        </p>
+      )}
+    </div>
+  );
+}
 
 function AcBar({ run }: { run: ScenarioRun }) {
   const results = run.acceptanceCriteriaResults;
@@ -196,6 +343,8 @@ function ScenarioCard({
   copiedId,
   onMoveTicket,
   onCopyTicket,
+  onRetryScenario,
+  retryBlockedReason,
 }: {
   run: ScenarioRun;
   linkedTickets: Ticket[];
@@ -205,11 +354,14 @@ function ScenarioCard({
   copiedId: string | null;
   onMoveTicket: (ticket: Ticket, nextStatus: TicketStatus) => void;
   onCopyTicket: (ticket: Ticket) => void;
+  onRetryScenario?: (scenarioId: string) => void;
+  retryBlockedReason?: string | null;
 }) {
   const status = STATUS_META[run.status];
 
   return (
     <article
+      style={run.epic ? { borderTopColor: epicColor(run.epic), borderTopWidth: 3 } : undefined}
       className={cx(
         "space-y-2 rounded-lg border bg-raised p-3 shadow-sm transition-all duration-150",
         "hover:-translate-y-0.5 hover:shadow-md hover:shadow-black/20",
@@ -231,17 +383,17 @@ function ScenarioCard({
             {run.scenarioId}
           </span>
           {running ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" />
+            <Loader2 className="icon-xs animate-spin text-brand" />
           ) : (
             <div className="flex shrink-0 items-center gap-1.5">
               {run.artifacts?.videoFile && run.status !== "PASSED" && (
                 <Badge tone="red">
-                  <Clapperboard className="h-3 w-3" /> video
+                  <Clapperboard className="icon-2xs" /> video
                 </Badge>
               )}
               {run.defects.length > 0 && (
                 <span className="flex items-center gap-1 text-[10px] font-medium text-bad">
-                  <Bug className="h-3 w-3" /> {run.defects.length}
+                  <Bug className="icon-2xs" /> {run.defects.length}
                 </span>
               )}
               <Badge tone={SEVERITY_TONE[run.severity]}>{run.severity}</Badge>
@@ -264,6 +416,7 @@ function ScenarioCard({
             {status.icon} {run.status}
           </Badge>
           <Badge tone="plain">{run.personaUsed}</Badge>
+          <EpicChip epic={run.epic} />
         </div>
 
         <AcBar run={run} />
@@ -281,34 +434,18 @@ function ScenarioCard({
         </div>
       </button>
 
-      {linkedTickets.length > 0 && (
-        <div className="space-y-2 border-t border-hair bg-inset/50 px-3 py-2.5">
-          {linkedTickets.map((t) => {
-            const stMeta = TICKET_STATUS_META[t.status];
-            return (
-              <div key={t.id} className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-mono text-[10px] text-fg3">{t.id}</span>
-                  <Badge tone={TICKET_TYPE_TONE[t.type]}>{t.type}</Badge>
-                  <Badge tone={stMeta.tone}>{stMeta.label}</Badge>
-                  {linkedTickets.length > 1 && (
-                    <span className="min-w-0 flex-1 truncate text-[11px] text-fg2">
-                      {t.title}
-                    </span>
-                  )}
-                </div>
-                <TicketControlsRow
-                  ticket={t}
-                  busyId={busyId}
-                  copiedId={copiedId}
-                  onMove={onMoveTicket}
-                  onCopy={onCopyTicket}
-                />
-              </div>
-            );
-          })}
-        </div>
-      )}
+      <TicketGroup
+        scenarioId={run.scenarioId}
+        epic={run.epic}
+        tickets={linkedTickets}
+        busyId={busyId}
+        copiedId={copiedId}
+        onMove={onMoveTicket}
+        onCopy={onCopyTicket}
+        onRetryScenario={onRetryScenario}
+        retryBlockedReason={retryBlockedReason}
+        className="border-t border-hair bg-inset/50 px-3 py-2.5"
+      />
     </article>
   );
 }
@@ -316,12 +453,31 @@ function ScenarioCard({
 function QueuedCard({
   scenario,
   running,
+  linkedTickets = [],
+  progress,
+  baseline,
+  busyId = null,
+  copiedId = null,
+  onMoveTicket,
+  onCopyTicket,
+  onRetryScenario,
+  retryBlockedReason,
 }: {
   scenario: BacklogScenario;
   running: boolean;
+  linkedTickets?: Ticket[];
+  progress?: ScenarioProgress;
+  baseline?: { stepsUsed: number; durationMs: number };
+  busyId?: string | null;
+  copiedId?: string | null;
+  onMoveTicket?: (ticket: Ticket, nextStatus: TicketStatus) => void;
+  onCopyTicket?: (ticket: Ticket) => void;
+  onRetryScenario?: (scenarioId: string) => void;
+  retryBlockedReason?: string | null;
 }) {
   return (
     <div
+      style={scenario.epic ? { borderTopColor: epicColor(scenario.epic), borderTopWidth: 3, borderTopStyle: "solid" } : undefined}
       className={cx(
         "space-y-2 rounded-lg border border-dashed border-hair2/60 bg-raised/50 p-3 transition hover:border-hair2",
         running && "border-solid border-brand/50 bg-brand/5 ring-1 ring-brand/30"
@@ -331,15 +487,33 @@ function QueuedCard({
         <span className="font-mono text-[11px] font-semibold text-fg3">{scenario.scenarioId}</span>
         {running && (
           <span className="flex items-center gap-1 font-mono text-[10px] text-brand">
-            <CircleDot className="h-3 w-3 animate-pulse" /> running
+            <CircleDot className="icon-2xs animate-pulse" /> running
           </span>
         )}
       </div>
       <p className="line-clamp-2 text-[13px] font-medium leading-snug text-fg">{scenario.title}</p>
       <div className="flex items-center justify-between border-t border-hair pt-2">
-        <Badge tone="plain">{scenario.persona}</Badge>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <Badge tone="plain">{scenario.persona}</Badge>
+          <EpicChip epic={scenario.epic} />
+        </span>
         {personaAvatar(scenario.persona)}
       </div>
+      {running && <RetryProgress progress={progress} baseline={baseline} />}
+      {onMoveTicket && onCopyTicket && (
+        <TicketGroup
+          scenarioId={scenario.scenarioId}
+          epic={scenario.epic}
+          tickets={linkedTickets}
+          busyId={busyId}
+          copiedId={copiedId}
+          onMove={onMoveTicket}
+          onCopy={onCopyTicket}
+          onRetryScenario={onRetryScenario}
+          retryBlockedReason={retryBlockedReason}
+          className="border-t border-hair pt-2"
+        />
+      )}
     </div>
   );
 }
@@ -455,7 +629,7 @@ function Column({
             </div>
           ) : (
             <EmptyState
-              icon={<KanbanSquare className="h-5 w-5" />}
+              icon={<KanbanSquare className="icon-md" />}
               title="Nothing here yet"
               hint="Scenarios appear as the agent works through the backlog."
             />
@@ -474,6 +648,10 @@ export default function Board({
   tickets = [],
   onTicketsChange,
   drawerOpen = false,
+  progress,
+  runnerPhase = "idle",
+  headed,
+  humanMode,
 }: {
   scenarios: ScenarioRun[];
   backlog: BacklogScenario[];
@@ -483,6 +661,12 @@ export default function Board({
   tickets?: Ticket[];
   onTicketsChange?: (next: Ticket[]) => void;
   drawerOpen?: boolean;
+  /** Live per-scenario progress keyed by scenarioId. */
+  progress?: Record<string, ScenarioProgress>;
+  runnerPhase?: RunnerPhase;
+  headed?: boolean;
+  /** Re-runs use the same Human-like setting as the main Run button. */
+  humanMode?: boolean;
 }) {
   // Column order is user-draggable and persisted.
   const [order, setOrder] = usePersistedState<ColumnId[]>("po.board.columns.v1", COLUMN_IDS);
@@ -496,6 +680,10 @@ export default function Board({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [ticketError, setTicketError] = useState<string | null>(null);
   const [showLegacyTickets, setShowLegacyTickets] = useState(false);
+  // Previous result of a scenario at the moment it was retried (the report drops it while re-running).
+  const [baselines, setBaselines] = useState<Record<string, { stepsUsed: number; durationMs: number }>>({});
+  // Epic-wide retry in progress (to show "done x/N" for the PO's epic confirmation).
+  const [epicRun, setEpicRun] = useState<{ epic: string; ids: string[] } | null>(null);
 
   // Lock body scroll and listen for Escape while in full-screen focus mode.
   useEffect(() => {
@@ -576,7 +764,11 @@ export default function Board({
     return haystack.includes(normalizedQuery);
   };
 
+  const isLive = (id: string) =>
+    runningIds.has(id) || (runnerPhase === "running" && Boolean(progress?.[id]) && !progress?.[id]?.done);
+
   const matchesQueued = (q: BacklogScenario) => {
+    if (isLive(q.scenarioId)) return true; // never hide a scenario that is running right now
     if (epicFilter !== "all" && q.epic !== epicFilter) return false;
     if (quickFilter === "critical_major" || quickFilter === "open_tickets") return false;
     if (!normalizedQuery) return true;
@@ -616,6 +808,55 @@ export default function Board({
     }
   }
 
+  const backlogIds = useMemo(() => new Set(backlog.map((b) => b.scenarioId)), [backlog]);
+  const retryBlockedFor = (scenarioId: string): string | null => {
+    if (runnerPhase !== "idle") return "Runner is busy — wait for the current run to finish or stop it.";
+    if (!backlogIds.has(scenarioId)) return "Scenario is not in the current backlog.";
+    return null;
+  };
+
+  /** Re-run scenarios (backlog order) and remember their previous step count / duration as progress baselines. */
+  async function retryScenarios(ids: string[], busyKey: string) {
+    if (runnerPhase !== "idle" || ids.length === 0) return;
+    setBusyId(busyKey);
+    setTicketError(null);
+    const next: Record<string, { stepsUsed: number; durationMs: number }> = {};
+    for (const id of ids) {
+      const prev = scenarios.find((s) => s.scenarioId === id);
+      if (prev) next[id] = { stepsUsed: prev.stepsUsed, durationMs: prev.durationMs };
+    }
+    setBaselines((b) => ({ ...b, ...next }));
+    try {
+      const res = await triggerRun({ headed, humanMode, scenarioIds: ids });
+      if (res.error) setTicketError(res.error);
+    } catch (err) {
+      setTicketError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  function handleRetryScenario(scenarioId: string) {
+    if (retryBlockedFor(scenarioId)) return;
+    setEpicRun(null);
+    void retryScenarios([scenarioId], `scenario:${scenarioId}`);
+  }
+
+  function handleRetryTicket(ticket: Ticket) {
+    handleRetryScenario(ticket.scenarioId);
+  }
+
+  // Epic scope: the selected epic (or the only one), its scenarios in backlog order.
+  const activeEpic = epicFilter !== "all" ? epicFilter : epics.length === 1 ? epics[0] : null;
+  const epicIds = activeEpic ? backlog.filter((b) => b.epic === activeEpic).map((b) => b.scenarioId) : [];
+  const epicRunDone = epicRun ? epicRun.ids.filter((id) => progress?.[id]?.done).length : 0;
+
+  function handleRetryEpic() {
+    if (!activeEpic || runnerPhase !== "idle" || epicIds.length === 0) return;
+    setEpicRun({ epic: activeEpic, ids: epicIds });
+    void retryScenarios(epicIds, `epic:${activeEpic}`);
+  }
+
   async function handleCopyTicket(ticket: Ticket) {
     await navigator.clipboard?.writeText(formatTicketMarkdown(ticket));
     setCopiedId(ticket.id);
@@ -624,7 +865,20 @@ export default function Board({
 
   const bodies: Record<ColumnId, React.ReactNode> = {
     queued: queued.map((q) => (
-      <QueuedCard key={q.scenarioId} scenario={q} running={runningIds.has(q.scenarioId)} />
+      <QueuedCard
+        key={q.scenarioId}
+        scenario={q}
+        running={isLive(q.scenarioId)}
+        linkedTickets={ticketsByScenario.get(q.scenarioId) ?? []}
+        progress={progress?.[q.scenarioId]}
+        baseline={baselines[q.scenarioId]}
+        busyId={busyId}
+        copiedId={copiedId}
+        onMoveTicket={handleMoveTicket}
+        onCopyTicket={handleCopyTicket}
+        onRetryScenario={handleRetryScenario}
+        retryBlockedReason={retryBlockedFor(q.scenarioId)}
+      />
     )),
     failed: failed.map((s) => (
       <ScenarioCard
@@ -637,6 +891,8 @@ export default function Board({
         copiedId={copiedId}
         onMoveTicket={handleMoveTicket}
         onCopyTicket={handleCopyTicket}
+        onRetryScenario={handleRetryScenario}
+        retryBlockedReason={retryBlockedFor(s.scenarioId)}
       />
     )),
     blocked: blocked.map((s) => (
@@ -650,6 +906,8 @@ export default function Board({
         copiedId={copiedId}
         onMoveTicket={handleMoveTicket}
         onCopyTicket={handleCopyTicket}
+        onRetryScenario={handleRetryScenario}
+        retryBlockedReason={retryBlockedFor(s.scenarioId)}
       />
     )),
     accepted: accepted.map((s) => (
@@ -663,6 +921,8 @@ export default function Board({
         copiedId={copiedId}
         onMoveTicket={handleMoveTicket}
         onCopyTicket={handleCopyTicket}
+        onRetryScenario={handleRetryScenario}
+        retryBlockedReason={retryBlockedFor(s.scenarioId)}
       />
     )),
   };
@@ -701,14 +961,14 @@ export default function Board({
           {handleProps && !isFullscreen && (
             <DragHandle handleProps={handleProps("board")} label="Move QA board panel" />
           )}
-          <KanbanSquare className="h-4 w-4 text-brand" />
+          <KanbanSquare className="icon-sm text-brand" />
           <h2 className="text-[15px] font-semibold tracking-tight text-fg">
             Sprint QA Scenarios
           </h2>
           <Badge tone="plain">{scenarios.length + allQueued.length} total</Badge>
           {openTicketCount > 0 && (
             <Badge tone="red">
-              <TicketIcon className="h-3 w-3" /> {openTicketCount} open ticket
+              <TicketIcon className="icon-2xs" /> {openTicketCount} open ticket
               {openTicketCount === 1 ? "" : "s"}
             </Badge>
           )}
@@ -716,7 +976,7 @@ export default function Board({
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[190px] sm:w-60">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-fg3" />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 icon-xs -translate-y-1/2 text-fg3" />
             <input
               type="text"
               value={searchQuery}
@@ -732,7 +992,7 @@ export default function Board({
                 aria-label="Clear scenario filter"
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-fg3 hover:text-fg"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="icon-xs" />
               </button>
             )}
           </div>
@@ -774,14 +1034,38 @@ export default function Board({
             </Select>
           )}
 
+          {activeEpic && epicIds.length > 0 && (
+            <button
+              type="button"
+              onClick={handleRetryEpic}
+              disabled={runnerPhase !== "idle" || busyId === `epic:${activeEpic}`}
+              title={
+                runnerPhase !== "idle"
+                  ? "Runner is busy — wait for the current run to finish or stop it."
+                  : `Re-run all ${epicIds.length} scenarios of "${activeEpic}" in backlog order, so the PO can confirm the epic`
+              }
+              className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+              style={{ borderColor: epicColor(activeEpic), color: epicColor(activeEpic) }}
+            >
+              <RotateCcw className="icon-2xs" />
+              Retry epic ({epicIds.length})
+            </button>
+          )}
+          {epicRun && runnerPhase === "running" && (
+            <span className="inline-flex items-center gap-1 font-mono text-[11px] text-fg2" role="status" aria-live="polite">
+              <Loader2 className="icon-2xs animate-spin text-brand" />
+              {epicRun.epic}: {epicRunDone}/{epicRun.ids.length} done
+            </span>
+          )}
+
           <IconButton
             label={isFullscreen ? "Exit full screen" : "Expand board to full screen"}
             onClick={() => setIsFullscreen((v) => !v)}
           >
             {isFullscreen ? (
-              <Minimize2 className="h-3.5 w-3.5" />
+              <Minimize2 className="icon-xs" />
             ) : (
-              <Maximize2 className="h-3.5 w-3.5" />
+              <Maximize2 className="icon-xs" />
             )}
           </IconButton>
         </div>
@@ -827,11 +1111,11 @@ export default function Board({
             className="flex w-full items-center justify-between px-3 py-2 text-xs font-medium text-fg2 hover:bg-panelhigh/50"
           >
             <span className="flex items-center gap-2">
-              <TicketIcon className="h-3.5 w-3.5 text-fg3" />
+              <TicketIcon className="icon-xs text-fg3" />
               Previous run tickets ({unlinkedTickets.length})
             </span>
             <ChevronDown
-              className={cx("h-3.5 w-3.5 text-fg3 transition", showLegacyTickets && "rotate-180")}
+              className={cx("icon-xs text-fg3 transition", showLegacyTickets && "rotate-180")}
             />
           </button>
           {showLegacyTickets && (
@@ -856,6 +1140,8 @@ export default function Board({
                       copiedId={copiedId}
                       onMove={handleMoveTicket}
                       onCopy={handleCopyTicket}
+                      onRetry={handleRetryTicket}
+                      retryBlockedReason={retryBlockedFor(t.scenarioId)}
                     />
                   </div>
                 );

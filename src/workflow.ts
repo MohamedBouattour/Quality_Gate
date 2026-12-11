@@ -20,7 +20,16 @@ import { fmtMs, log, readSpec } from "./util.js";
 import { discoverApp, loadDiscovery, renderDiscovery } from "./discover/discover.js";
 import { simplifySpec } from "./spec/simplify.js";
 import { writeSummary } from "./summary.js";
-import type { RunReport, Scenario, UsersFile } from "./types.js";
+import type { RunReport, Scenario, ScenarioRun, UsersFile } from "./types.js";
+import {
+  alternatePersonas,
+  applySetupLinks,
+  isPreconditionBlock,
+  orderScenarios,
+  setupBlockReason,
+  setupBlockedRun,
+  withSetupClosure,
+} from "./scenarioPlan.js";
 
 export async function loadUsers(): Promise<UsersFile> {
   const raw = JSON.parse(await fs.readFile(config.usersFile, "utf8"));
@@ -94,6 +103,43 @@ export async function executePlan(opts: { think?: boolean; signal?: AbortSignal 
   return scenarios;
 }
 
+/** Optional setup links: { "ACC05-S1": ["ACC03-S1"] }, next to users.json. Missing file = no links. */
+async function loadSetupLinks(): Promise<Record<string, string[]>> {
+  try {
+    const raw = JSON.parse(await fs.readFile(path.join(path.dirname(config.usersFile), "scenario-setup.json"), "utf8"));
+    return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+function runOne(s: Scenario, users: UsersFile, opts: { headed?: boolean; think?: boolean; signal?: AbortSignal }): Promise<ScenarioRun> {
+  return config.executor === "agent"
+    ? runScenario(s, users, { headed: opts.headed, think: opts.think, signal: opts.signal })
+    : runScenarioScripted(s, users, { headed: opts.headed, signal: opts.signal });
+}
+
+/**
+ * Run a scenario; when its account state does not match (precondition not met), retry with another
+ * account of the same interchangeable family. The persona that produced the final run is recorded in it.
+ */
+async function runWithPersonaFallback(
+  s: Scenario,
+  users: UsersFile,
+  opts: { headed?: boolean; think?: boolean; signal?: AbortSignal }
+): Promise<ScenarioRun> {
+  const tried = [s.persona];
+  let run = await runOne(s, users, opts);
+  for (const alt of alternatePersonas(s.persona, Object.keys(users.roles))) {
+    if (!isPreconditionBlock(run) || opts.signal?.aborted) break;
+    log(`  ↻ precondition not met for ${tried[tried.length - 1]}; retrying with ${alt}`);
+    tried.push(alt);
+    run = await runOne({ ...s, persona: alt }, users, opts);
+  }
+  if (tried.length > 1 && isPreconditionBlock(run)) run.summary += ` (also tried: ${tried.slice(1).join(", ")})`;
+  return run;
+}
+
 export async function executeRun(
   opts: { headed?: boolean; think?: boolean; signal?: AbortSignal; scenarioIds?: string[]; skipSummary?: boolean } = {}
 ): Promise<RunReport> {
@@ -129,11 +175,16 @@ export async function executeRun(
     });
   }
 
+  scenarios = applySetupLinks(scenarios, await loadSetupLinks());
   if (opts.scenarioIds?.length) {
-    const wanted = new Set(opts.scenarioIds);
+    // a subset also runs its setup scenarios, otherwise the dependents would just block
+    const wanted = new Set(withSetupClosure(scenarios, opts.scenarioIds));
     scenarios = scenarios.filter((s) => wanted.has(s.scenarioId));
     if (!scenarios.length) throw new Error("None of the selected scenarios exist in the backlog.");
   }
+  const ordering = orderScenarios(scenarios);
+  for (const d of ordering.dropped) log(`  ⚠ setup link ignored: ${d}`);
+  scenarios = ordering.ordered;
 
   const startedAt = new Date().toISOString();
   const report: RunReport = {
@@ -159,14 +210,20 @@ export async function executeRun(
 
   log(`Run ${report.runId}: ${scenarios.length} scenarios, model=${config.model}, ctx=${config.numCtx}, maxSteps=${config.maxStepsPerScenario}\n`);
 
+  const latest = new Map<string, ScenarioRun>();
   for (let i = 0; i < scenarios.length; i++) {
     if (opts.signal?.aborted) break;
     const s = scenarios[i];
     log(`▶ [${i + 1}/${scenarios.length}] ${s.scenarioId} — ${s.title} (persona: ${s.persona})`);
-    const run =
-      config.executor === "agent"
-        ? await runScenario(s, users, { headed: opts.headed, think: opts.think, signal: opts.signal })
-        : await runScenarioScripted(s, users, { headed: opts.headed, signal: opts.signal });
+    const gate = setupBlockReason(s, latest);
+    let run: ScenarioRun;
+    if (gate) {
+      log(`  ⊘ not run: ${gate}`);
+      run = setupBlockedRun(s, gate);
+    } else {
+      run = await runWithPersonaFallback(s, users, opts);
+    }
+    latest.set(s.scenarioId, run);
     upsertScenario(report, run);
     await saveReport(report);
 

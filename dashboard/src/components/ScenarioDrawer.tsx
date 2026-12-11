@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera, Check, ChevronDown, Copy, FileDown, Image, ListChecks, Ticket as TicketIcon, X } from "lucide-react";
-import { artifactUrl, updateTicketStatus, type ScenarioRun, type Ticket, type TicketStatus } from "../api";
+import { artifactUrl, scenarioLogUrl, updateTicketStatus, type ScenarioRun, type Ticket, type TicketStatus } from "../api";
 import { Alert, Badge, Button, IconButton } from "../ds";
 import { formatTicketMarkdown, TICKET_STATUS_META, TICKET_TYPE_TONE } from "../ticketUtils";
 
@@ -38,9 +38,17 @@ export default function ScenarioDrawer({
             <p className="font-mono text-xs text-fg3">{scenario.scenarioId}</p>
             <h2 className="text-lg font-semibold">{scenario.title}</h2>
             <p className="mt-1 text-sm text-fg2">{scenario.summary}</p>
+            <a
+              href={scenarioLogUrl(scenario.scenarioId)}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-1 inline-block text-xs text-info hover:underline"
+            >
+              Open full JSON log
+            </a>
           </div>
           <IconButton label="Close scenario details" onClick={onClose} className="size-8">
-            <X className="h-4 w-4" />
+            <X className="icon-sm" />
           </IconButton>
         </div>
 
@@ -119,7 +127,7 @@ function VideoPlayer({
             className="max-h-[420px] w-full object-contain"
           />
           <p className="bg-panelhigh/70 px-3 py-2 text-xs text-fg2">
-            <Camera className="mr-1 inline h-3 w-3" /> Failure screenshot: {screenshotFile}
+            <Camera className="mr-1 inline icon-2xs" /> Failure screenshot: {screenshotFile}
           </p>
         </div>
       ) : (
@@ -135,7 +143,7 @@ function VideoPlayer({
           onClick={() => setShowScreenshot((v) => !v)}
           className="flex items-center gap-1.5 rounded-lg border border-hair2 px-3 py-1.5 text-xs text-fg2 hover:bg-panelhigh/80"
         >
-          <Image className="h-3.5 w-3.5" />
+          <Image className="icon-xs" />
           {showScreenshot ? "Show video" : "Show failure screenshot"}
         </button>
       )}
@@ -147,7 +155,7 @@ function AcTable({ scenario }: { scenario: ScenarioRun }) {
   return (
     <section className="rounded-lg border border-hair">
       <h3 className="flex items-center gap-2 border-b border-hair px-3 py-2 text-sm font-semibold">
-        <ListChecks className="h-4 w-4 text-brand" /> Acceptance Criteria — Expected vs Actual
+        <ListChecks className="icon-sm text-brand" /> Acceptance Criteria — Expected vs Actual
       </h3>
       <div className="divide-y divide-hair">
         {scenario.acceptanceCriteriaResults.map((ac) => (
@@ -214,7 +222,7 @@ function LinkedTickets({
   return (
     <section className="rounded-lg border border-hair">
       <h3 className="flex items-center gap-2 border-b border-hair px-3 py-2 text-sm font-semibold text-fg">
-        <TicketIcon className="h-4 w-4 text-brand" />
+        <TicketIcon className="icon-sm text-brand" />
         Tracked Tickets ({tickets.length})
       </h3>
       {error && (
@@ -305,7 +313,7 @@ function LinkedTickets({
                   size="sm"
                   className="ml-auto shrink-0 px-2 py-1 text-[10px]"
                 >
-                  {copiedId === t.id ? <Check className="h-3 w-3 text-ok" /> : <Copy className="h-3 w-3" />}
+                  {copiedId === t.id ? <Check className="icon-2xs text-ok" /> : <Copy className="icon-2xs" />}
                   {copiedId === t.id ? "Copied!" : "Copy Markdown"}
                 </Button>
               </div>
@@ -364,7 +372,7 @@ function DefectList({ scenario }: { scenario: ScenarioRun }) {
                 size="sm"
                 className="shrink-0 px-2 py-1 text-[10px]"
               >
-                {copied === d.title ? <FileDown className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                {copied === d.title ? <FileDown className="icon-2xs" /> : <Copy className="icon-2xs" />}
                 {copied === d.title ? "Copied!" : "Copy Markdown"}
               </Button>
             </div>
@@ -403,7 +411,7 @@ function TraceAccordion({ scenario }: { scenario: ScenarioRun }) {
         <span>
           LLM Reasoning / Tool Trace ({scenario.stepsUsed} steps, {(scenario.durationMs / 1000).toFixed(1)}s)
         </span>
-        <ChevronDown className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`} />
+        <ChevronDown className={`icon-sm transition ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
         <div className="max-h-72 space-y-1 overflow-y-auto border-t border-hair p-3 font-mono text-[11px]">

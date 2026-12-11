@@ -67,7 +67,7 @@ export default function AgentStreamPanel({
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           {dragHandle}
-          <Terminal className="h-4 w-4 shrink-0 text-magic" />
+          <Terminal className="icon-sm shrink-0 text-magic" />
           <h2 className="min-w-0 truncate text-[15px] font-semibold tracking-tight text-fg">
             Agent thinking &amp; output
           </h2>
@@ -84,7 +84,7 @@ export default function AgentStreamPanel({
               aria-label="Clear stream preview"
               className="rounded p-1 text-fg3 hover:bg-panelhigh hover:text-fg"
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Trash2 className="icon-xs" />
             </button>
           )}
         </div>
@@ -103,7 +103,7 @@ export default function AgentStreamPanel({
 
         {isWorking && !stream.thinking && !stream.content && (
           <div className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-hair bg-inset px-3 py-2.5 font-mono text-[11px] text-fg2">
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" />
+            <Loader2 className="icon-xs animate-spin text-brand" />
             Evaluating prompt in {ctxLabel}… waiting for first streamed tokens.
           </div>
         )}
@@ -116,10 +116,10 @@ export default function AgentStreamPanel({
               className="flex w-full items-center justify-between bg-magic/10 px-3 py-1.5 text-[11px] font-medium text-magic hover:bg-magic/15"
             >
               <span className="flex items-center gap-1.5">
-                <Brain className="h-3.5 w-3.5" />
+                <Brain className="icon-xs" />
                 Thinking ({stream.thinking.length.toLocaleString()} chars)
               </span>
-              <ChevronDown className={`h-3.5 w-3.5 transition ${showThinking ? "rotate-180" : ""}`} />
+              <ChevronDown className={`icon-xs transition ${showThinking ? "rotate-180" : ""}`} />
             </button>
             {showThinking && (
               <div ref={thinkingRef} className="max-h-48 overflow-y-auto border-t border-magic/20 p-3">
@@ -135,7 +135,7 @@ export default function AgentStreamPanel({
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-hair2/70 bg-inset">
             <div className="flex items-center justify-between border-b border-hair bg-raised/70 px-3 py-1.5 text-[11px] font-medium text-fg2">
               <span className="flex items-center gap-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-brand" />
+                <Sparkles className="icon-xs text-brand" />
                 Generated output
               </span>
               <span className="font-mono text-[10px] text-fg3">{ctxLabel}</span>

@@ -16,7 +16,7 @@ export function cx(...parts: Array<string | false | null | undefined>): string {
 /* ------------------------------------------------------------------ */
 
 export function Spinner({ className }: { className?: string }) {
-  return <Loader2 className={cx("animate-spin", className ?? "h-3.5 w-3.5")} />;
+  return <Loader2 className={cx("animate-spin", className ?? "icon-xs")} />;
 }
 
 export function StatusDot({ active, className }: { active: boolean; className?: string }) {
@@ -64,7 +64,7 @@ export function Badge({
   return (
     <span
       className={cx(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[10px] font-medium leading-none",
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[11px] font-medium leading-none",
         BADGE_TONES[tone],
         className
       )}
@@ -117,7 +117,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       className={cx(BUTTON_BASE, BUTTON_VARIANTS[variant], BUTTON_SIZES[size], className)}
       {...rest}
     >
-      {loading && <Spinner className="h-3.5 w-3.5" />}
+      {loading && <Spinner className="icon-xs" />}
       {children}
     </button>
   );
@@ -142,7 +142,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       title={label}
       aria-label={label}
       className={cx(
-        "grid size-7 shrink-0 place-items-center rounded-lg border border-hair bg-panelhigh/50 text-fg3 transition",
+        "grid size-7 sm:size-8 shrink-0 place-items-center rounded-lg border border-hair bg-panelhigh/50 text-fg3 transition",
         "hover:border-hair2 hover:bg-panelhigh hover:text-fg",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/70",
         "disabled:cursor-not-allowed disabled:opacity-50",
@@ -169,7 +169,7 @@ export function Label({ htmlFor, className, children }: { htmlFor?: string; clas
     <label
       htmlFor={htmlFor}
       className={cx(
-        "shrink-0 text-[11px] font-medium uppercase tracking-wider text-fg3",
+        "shrink-0 text-[12px] font-medium uppercase tracking-wider text-fg3",
         className
       )}
     >
@@ -277,7 +277,7 @@ export function Tooltip({
         role="tooltip"
         className={cx(
           "pointer-events-none invisible absolute right-0 top-full z-50 mt-2 w-64 rounded-lg border border-hair2 bg-raised px-3 py-2",
-          "text-left text-[11px] leading-relaxed text-fg2 opacity-0 shadow-xl transition duration-150",
+          "text-left text-[12px] leading-relaxed text-fg2 opacity-0 shadow-xl transition duration-150",
           "group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
         )}
       >
@@ -313,7 +313,7 @@ export function Alert({
       role={tone === "error" ? "alert" : "status"}
       className={cx("flex items-start gap-2 rounded-lg border px-3 py-2 text-xs", tones[tone], className)}
     >
-      <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+      <Icon className="mt-0.5 icon-xs shrink-0" />
       <div className="min-w-0">{children}</div>
     </div>
   );
@@ -358,9 +358,9 @@ export function Stat({
         className
       )}
     >
-      {icon && <span className="shrink-0 [&>svg]:h-3.5 [&>svg]:w-3.5">{icon}</span>}
-      <span className="whitespace-nowrap text-[11px] font-medium text-fg2">{label}</span>
-      <span className={cx("whitespace-nowrap font-mono text-[12px] font-semibold", toneText[tone])}>
+      {icon && <span className="shrink-0 [&>svg]:icon-xs">{icon}</span>}
+      <span className="whitespace-nowrap text-[12px] font-medium text-fg2">{label}</span>
+      <span className={cx("whitespace-nowrap font-mono text-[13px] font-semibold", toneText[tone])}>
         {value}
       </span>
     </div>
@@ -386,7 +386,7 @@ export function EmptyState({
     <div className={cx("flex flex-col items-center gap-1.5 px-4 py-6 text-center", className)}>
       {icon && <span className="text-fg3/50">{icon}</span>}
       <p className="text-xs font-medium text-fg2">{title}</p>
-      {hint && <p className="max-w-xs text-[11px] leading-relaxed text-fg3">{hint}</p>}
+      {hint && <p className="max-w-xs text-[12px] leading-relaxed text-fg3">{hint}</p>}
     </div>
   );
 }
@@ -422,7 +422,7 @@ export function Panel({
       {title && (
         <header className="flex items-center gap-2 px-4 pt-4 pb-3">
           {headerLeft}
-          {icon && <span className="[&>svg]:h-4 [&>svg]:w-4">{icon}</span>}
+          {icon && <span className="[&>svg]:icon-sm">{icon}</span>}
           {title && (
             <h2 className="min-w-0 truncate text-[15px] font-semibold tracking-tight text-fg">
               {title}

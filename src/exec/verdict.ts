@@ -16,6 +16,8 @@ export interface StepResult {
   pageUrl?: string;
   /** Assertion failures: true/undefined = confirmed defect; false = could not confirm the page was in the right state. */
   confirmed?: boolean;
+  /** Passed by MEANING, not by exact text: what the page actually shows (verbatim). Reported to the PO as a wording difference. */
+  equivalent?: string;
 }
 
 export interface VerdictInput {
@@ -94,9 +96,13 @@ export function computeVerdict(inp: VerdictInput): Verdict {
 
   const passedCount = acResults.filter((a) => a.passed).length;
   const score = acResults.length ? Math.round((passedCount / acResults.length) * 100) : 0;
+  const reworded = asserts.filter((r) => r.ok && r.equivalent);
+  const wordingNotes = reworded.map(
+    (r) => `Wording differs from spec (accepted, same meaning) — ${r.acId}: spec «${(r.expected ?? "").replace(/^page contains "|"$/g, "")}», app shows «${r.equivalent}». Align the spec or the UI copy.`
+  );
   const summary =
     status === "PASSED"
-      ? `All ${acResults.length} acceptance criteria verified by ${asserts.length} deterministic assertions.`
+      ? `All ${acResults.length} acceptance criteria verified by ${asserts.length} deterministic assertions${reworded.length ? ` (${reworded.length} matched by meaning, wording differs)` : ""}.`
       : status === "FAILED"
         ? `${failedAsserts.length} assertion(s) failed (${passedCount}/${acResults.length} criteria met): ${failedAsserts.slice(0, 2).map((f) => `${f.acId} — ${f.actual ?? f.message}`).join(" | ")}`
         : unconfirmed.length && status === "NEEDS_CLARIFICATION"
@@ -120,13 +126,15 @@ export function computeVerdict(inp: VerdictInput): Verdict {
       videoFile: `${scenario.scenarioId}.webm`,
       failureScreenshot: status === "PASSED" ? undefined : inp.failureScreenshot,
     },
-    poRecommendations:
-      status === "PASSED"
+    poRecommendations: [
+      ...wordingNotes,
+      ...(status === "PASSED"
         ? []
         : status === "BLOCKED"
           ? ["Investigate why the scripted step could not run (selector drift, app down, login). Re-run to regenerate the plan."]
           : status === "NEEDS_CLARIFICATION"
             ? ["Clarify the acceptance criteria so each can be expressed as an observable assertion."]
-            : ["Review the failing assertions against the spec; confirm whether it is an app defect or a spec ambiguity."],
+            : ["Review the failing assertions against the spec; confirm whether it is an app defect or a spec ambiguity."]),
+    ],
   };
 }

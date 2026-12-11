@@ -34,6 +34,16 @@ const SKIP_PREVIEW_TOOLS = new Set([
   "browser_network_requests",
 ]);
 
+/** How often the background frame pump captures a preview frame while a scenario
+ *  runs. Keeps the dashboard preview live between tool calls / during long LLM turns. */
+const LIVE_PUMP_INTERVAL_MS = 2500;
+
+/** Simple boolean mutex shared by the background pump and the per-tool-call
+ *  capture, so only one screenshot request hits the MCP client at a time. */
+interface CaptureLock {
+  busy: boolean;
+}
+
 /** Video-recording instrumentation. These never touch the app and must not
  *  count against the scenario interaction cap (they are mandatory setup steps). */
 const VIDEO_ONLY_TOOLS = new Set([
@@ -140,8 +150,12 @@ async function captureLivePreview(
   mcp: McpHandle,
   toolName: string,
   toolResult: unknown,
-  meta: Omit<LiveFrame, "imageFile" | "seq">
+  meta: Omit<LiveFrame, "imageFile" | "seq">,
+  lock?: CaptureLock
 ): Promise<void> {
+  const acquired = lock !== undefined && !lock.busy;
+  if (lock && !acquired) return; // someone else holds the capture lock
+  if (lock) lock.busy = true;
   try {
     const inline = extractImageFromResult(toolResult);
     if (inline) {
@@ -188,7 +202,59 @@ async function captureLivePreview(
     }
   } catch {
     /* live preview is best-effort and must never interrupt a scenario */
+  } finally {
+    if (lock && acquired) lock.busy = false;
   }
+}
+
+/**
+ * Background frame pump — keeps the live preview genuinely live.
+ *
+ * The per-tool-call capture only fires after each tool finishes, so during long
+ * LLM turns the dashboard preview sits frozen on a stale snapshot. This pump
+ * grabs a fresh browser screenshot every LIVE_PUMP_INTERVAL_MS while the
+ * scenario is executing, skipped whenever a capture/tool call holds the lock.
+ * Best-effort by design: every error is swallowed and it never blocks the loop.
+ */
+function startLiveFramePump(
+  mcp: McpHandle,
+  meta: Omit<LiveFrame, "imageFile" | "seq">,
+  opts: { signal?: AbortSignal; lock: CaptureLock }
+): () => void {
+  let stopped = false;
+  const timer = setInterval(() => {
+    if (stopped || opts.lock.busy || opts.signal?.aborted) return;
+    opts.lock.busy = true;
+    void (async () => {
+      try {
+        let shotRes: unknown;
+        try {
+          shotRes = await mcp.client.callTool({ name: "browser_take_screenshot", arguments: { type: "jpeg" } });
+          if ((shotRes as any)?.isError) {
+            shotRes = await mcp.client.callTool({ name: "browser_take_screenshot", arguments: {} });
+          }
+        } catch {
+          shotRes = await mcp.client.callTool({ name: "browser_take_screenshot", arguments: {} });
+        }
+        const inline = extractImageFromResult(shotRes);
+        if (inline) {
+          const ext: "jpg" | "png" = inline.mimeType.toLowerCase().includes("png") ? "png" : "jpg";
+          await saveLiveFrame(Buffer.from(inline.data, "base64"), ext, {
+            ...meta,
+            at: new Date().toISOString(),
+          });
+        }
+      } catch {
+        /* best-effort */
+      } finally {
+        opts.lock.busy = false;
+      }
+    })();
+  }, LIVE_PUMP_INTERVAL_MS);
+  return () => {
+    stopped = true;
+    clearInterval(timer);
+  };
 }
 
 function stringifyToolResult(result: unknown): string {
@@ -425,10 +491,26 @@ export async function runScenario(
   let repeatCount = 0;
   let videoCalls = 0;
   let forceVerdict = false;
+  let stopLiveFramePump: (() => void) | null = null;
+  const captureLock: CaptureLock = { busy: false };
 
   try {
     mcp = await createPlaywrightMcp({ headed: opts.headed });
     const openaiTools = toOpenAiTools(mcp.tools);
+
+    // Continuous preview frames: the pump refreshes the dashboard preview every
+    // few seconds (especially during long LLM turns), pausing while an action
+    // or a per-tool capture holds the lock.
+    const pumpMeta: Omit<LiveFrame, "imageFile" | "seq"> = {
+      scenarioId: scenario.scenarioId,
+      title: scenario.title,
+      persona: personaKey,
+      step: 0,
+      tool: "browser_take_screenshot",
+      pageUrl: undefined,
+      at: new Date().toISOString(),
+    };
+    stopLiveFramePump = startLiveFramePump(mcp, pumpMeta, { signal: opts.signal, lock: captureLock });
 
     const messages: ChatMessage[] = [
       { role: "system", content: PO_SYSTEM_PROMPT },
@@ -504,6 +586,9 @@ export async function runScenario(
           break;
         }
         const t0 = Date.now();
+        // Pause the preview pump while this action runs, so it never screenshots
+        // mid-navigation and never races the scenario's own MCP traffic.
+        captureLock.busy = true;
         let ok = true;
         let resultText = "";
         let rawRes: unknown = null;
@@ -531,6 +616,10 @@ export async function runScenario(
         }
         const maybeUrl = extractPageUrl(resultText) ?? (typeof tc.arguments?.url === "string" ? tc.arguments.url : undefined);
         if (maybeUrl) lastPageUrl = maybeUrl;
+        // Keep the pump's frame metadata current before it resumes.
+        pumpMeta.step = step;
+        pumpMeta.pageUrl = lastPageUrl;
+        pumpMeta.at = new Date().toISOString();
 
         const latencyMs = Date.now() - t0;
         const summary = summarizeResult(resultText);
@@ -556,6 +645,9 @@ export async function runScenario(
         });
         messages.push({ role: "tool", tool_call_id: tc.id, name: tc.name, content: resultText });
 
+        // Action finished: hand the capture lock over to the per-tool preview
+        // capture, which releases it when done (the pump resumes after that).
+        captureLock.busy = false;
         await captureLivePreview(mcp!, tc.name, rawRes, {
           scenarioId: scenario.scenarioId,
           title: scenario.title,
@@ -564,7 +656,7 @@ export async function runScenario(
           tool: tc.name,
           pageUrl: lastPageUrl,
           at: new Date().toISOString(),
-        });
+        }, captureLock);
       }
 
       if (verdict) break;
@@ -580,6 +672,11 @@ export async function runScenario(
       if (appSteps >= config.maxStepsPerScenario) break;
       pruneSnapshots(messages, config.snapshotsToKeep);
     }
+
+    // The browser session is idle from here on (validator pass, verdict merge) —
+    // stop pumping frames so the preview shows the scenario's final state.
+    stopLiveFramePump?.();
+    stopLiveFramePump = null;
 
     if (!verdict) {
       verdict = blockedVerdict(
@@ -616,6 +713,8 @@ export async function runScenario(
   } catch (err) {
     verdict = verdict ?? blockedVerdict(scenario, personaKey, `Agent error: ${(err as Error).message}`);
   } finally {
+    stopLiveFramePump?.();
+    stopLiveFramePump = null;
     await mcp?.close();
   }
 

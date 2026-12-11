@@ -132,7 +132,7 @@ export default function ChatWithPo() {
           {/* Header */}
           <div className="flex items-center gap-2 border-b border-hair bg-raised/80 px-4 py-3">
             <span className="grid size-8 place-items-center rounded-full border border-brand/40 bg-brand/10">
-              <Bot className="h-4 w-4 text-brand" />
+              <Bot className="icon-sm text-brand" />
             </span>
             <div className="min-w-0">
               <h2 className="text-sm font-semibold leading-tight text-fg">Chat with PO</h2>
@@ -146,14 +146,14 @@ export default function ChatWithPo() {
                 disabled={busy || messages.length === 0}
                 className="size-7 border-transparent bg-transparent hover:bg-panelhigh/80"
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="icon-xs" />
               </IconButton>
               <IconButton
                 label="Close chat"
                 onClick={() => setOpen(false)}
                 className="size-7 border-transparent bg-transparent hover:bg-panelhigh/80"
               >
-                <X className="h-4 w-4" />
+                <X className="icon-sm" />
               </IconButton>
             </div>
           </div>
@@ -182,7 +182,7 @@ export default function ChatWithPo() {
                     {m.thinking ? (
                       <details className="rounded-lg border border-magic/30 bg-magic/10 px-2.5 py-1.5">
                         <summary className="flex cursor-pointer items-center gap-1.5 text-[10px] font-medium text-magic">
-                          <Brain className="h-3 w-3" /> Thinking
+                          <Brain className="icon-2xs" /> Thinking
                         </summary>
                         <p className="mt-1.5 max-h-32 overflow-y-auto whitespace-pre-wrap font-mono text-[10px] leading-relaxed text-fg2">
                           {m.thinking}
@@ -201,7 +201,7 @@ export default function ChatWithPo() {
                       </p>
                     ) : m.streaming ? (
                       <div className="flex items-center gap-2 rounded-2xl bg-panelhigh/80 px-3 py-2 text-xs text-fg2">
-                        {showThinkingHint ? <Brain className="h-3.5 w-3.5 animate-pulse text-magic" /> : <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" />}
+                        {showThinkingHint ? <Brain className="icon-xs animate-pulse text-magic" /> : <Loader2 className="icon-xs animate-spin text-brand" />}
                         {showThinkingHint ? "Thinking…" : "Responding…"}
                       </div>
                     ) : null}
@@ -230,7 +230,7 @@ export default function ChatWithPo() {
               />
               {busy ? (
                 <IconButton label="Stop response" onClick={stop} className="size-9 shrink-0 rounded-xl border-bad/40 bg-bad/10 text-bad hover:bg-bad/15">
-                  <X className="h-4 w-4" />
+                  <X className="icon-sm" />
                 </IconButton>
               ) : (
                 <button
@@ -240,7 +240,7 @@ export default function ChatWithPo() {
                   title="Send message (Enter)"
                   className="grid size-9 shrink-0 place-items-center rounded-xl bg-brandstrong text-white transition hover:bg-brand disabled:opacity-40"
                 >
-                  <Send className="h-4 w-4" />
+                  <Send className="icon-sm" />
                 </button>
               )}
             </div>
@@ -259,7 +259,7 @@ export default function ChatWithPo() {
         {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
         {busy && !open && (
           <span className="absolute -right-0.5 -top-0.5">
-            <Spinner className="h-4 w-4 text-brand" />
+            <Spinner className="icon-sm text-brand" />
           </span>
         )}
       </button>

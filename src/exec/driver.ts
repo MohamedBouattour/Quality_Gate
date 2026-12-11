@@ -4,6 +4,8 @@ import { chromium, type Browser, type BrowserContext, type Locator, type Page } 
 import { authDir, config, videoDir } from "../config.js";
 import { isAssertOp, type Step, type Target } from "./dsl.js";
 import type { StepResult } from "./verdict.js";
+import { OVERLAY_INIT_SCRIPT, caption, highlight, humanPause, isTypable, pointAt, tone } from "./humanize.js";
+import { startScreencast } from "./liveStream.js";
 
 const SCREENSHOT_DIR = () => path.join(config.artifactsDir, "screenshots");
 
@@ -33,6 +35,29 @@ const norm = (s: string) =>
 /** Even looser: letters/digits only (ignores punctuation such as trailing "." or ":"). */
 const loose = (s: string) => norm(s).replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Deterministic "what did the page say instead?": the visible line most similar to `want`
+ * (word overlap, accent/punctuation-insensitive). Only a HINT for the diagnosis brain and the
+ * report — never a pass on its own (similar words can mean the opposite: "acceptée" / "refusée").
+ */
+export function closestText(want: string, pageText: string, minScore = 0.35): { text: string; score: number } | null {
+  const words = (s: string) => loose(s).split(" ").filter((w) => w.length > 1);
+  const target = new Set(words(want));
+  if (!target.size) return null;
+  let best: { text: string; score: number } | null = null;
+  for (const raw of pageText.split(/\n+/)) {
+    const line = raw.replace(/\s+/g, " ").trim();
+    if (line.length < 3 || line.length > 300) continue;
+    const ws = new Set(words(line));
+    if (!ws.size) continue;
+    let common = 0;
+    for (const w of ws) if (target.has(w)) common++;
+    const score = (2 * common) / (ws.size + target.size); // Dice coefficient
+    if (score >= minScore && (!best || score > best.score)) best = { text: line, score: Math.round(score * 100) / 100 };
+  }
+  return best;
+}
 
 /** Poll `fn` until it returns a truthy value or the timeout elapses. */
 export async function poll<T>(fn: () => Promise<T | null | false | undefined>, timeoutMs: number, everyMs = 200): Promise<T | null> {
@@ -126,8 +151,17 @@ export async function resolveTarget(page: Page, t: Target, timeoutMs: number, fi
     for (const c of locatorCandidates(page, t, fieldOp)) {
       const n = await c.loc.count();
       if (n > 0) {
-        const loc = c.loc.nth(t.nth ?? 0);
-        return { loc, strategy: c.strategy, matches: n } as Resolved;
+        let idx = t.nth ?? 0;
+        if (t.nth === undefined && n > 1) {
+          // Several matches (e.g. same label in a hidden tab and the active one): prefer a visible one.
+          for (let i = 0; i < Math.min(n, 10); i++) {
+            if (await c.loc.nth(i).isVisible().catch(() => false)) {
+              idx = i;
+              break;
+            }
+          }
+        }
+        return { loc: c.loc.nth(idx), strategy: c.strategy, matches: n } as Resolved;
       }
     }
     return null;
@@ -156,11 +190,19 @@ export async function openSession(scenarioId: string, personaKey: string, headed
   const hasState = useAuthCache && (await fs.stat(stateFile).then(() => true, () => false));
   const context = await browser.newContext({
     viewport: { width: 1280, height: 720 },
+    deviceScaleFactor: 2, // 2x raster for screenshots + screencast: crisp text/icons when shown on large screens
     recordVideo: { dir: videoDir, size: { width: 1280, height: 720 } },
     ...(hasState ? { storageState: stateFile } : {}),
   });
+  // tsx/esbuild (keepNames) wraps named helpers inside page.evaluate callbacks in `__name(...)`, which does
+  // not exist in the browser: every such evaluate threw "ReferenceError: __name is not defined" (silently, via .catch).
+  await context.addInitScript("globalThis.__name = globalThis.__name || ((fn) => fn);");
+  // Training-video mode: visible cursor/caption overlay, recorded in the video and the live stream.
+  if (config.humanMode) await context.addInitScript(OVERLAY_INIT_SCRIPT);
   const page = await context.newPage();
   page.setDefaultTimeout(config.stepTimeoutMs);
+  // Real-time video for the dashboard's live preview (MJPEG at /api/live/stream).
+  const stopScreencast = await startScreencast(page);
   const consoleErrors: string[] = [];
   const serverErrors: string[] = [];
   page.on("console", (m) => m.type() === "error" && consoleErrors.length < 20 && consoleErrors.push(m.text().slice(0, 200)));
@@ -174,6 +216,7 @@ export async function openSession(scenarioId: string, personaKey: string, headed
     serverErrors,
     videoDest,
     close: async () => {
+      await stopScreencast();
       const video = page.video();
       await context.close().catch(() => {});
       try {
@@ -215,6 +258,18 @@ function describeTarget(t?: Target): string {
  * Never throws; returns a StepResult. No fixed sleeps — only auto-wait/polling.
  */
 export async function executeStep(page: Page, step: Step, baseUrl: string, scenarioId: string): Promise<StepResult> {
+  if (!config.humanMode || step.op === "checkpoint") return executeStepCore(page, step, baseUrl, scenarioId);
+  // Human-like mode: caption the step, then show its outcome on the highlighted element before moving on.
+  await caption(page, step.op.replace(/^expect/, "check ").toUpperCase(), step.description);
+  const r = await executeStepCore(page, step, baseUrl, scenarioId);
+  if (step.target) await tone(page, r.ok ? "ok" : "ko");
+  await humanPause();
+  if (isAssertOp(step.op)) await humanPause();
+  await highlight(page, null);
+  return r;
+}
+
+async function executeStepCore(page: Page, step: Step, baseUrl: string, scenarioId: string): Promise<StepResult> {
   const kind: StepResult["kind"] = step.op === "checkpoint" ? "control" : isAssertOp(step.op) ? "assert" : "action";
   const base: StepResult = {
     stepId: step.id,
@@ -270,19 +325,73 @@ export async function executeStep(page: Page, step: Step, baseUrl: string, scena
         last = norm(await page.locator("body").innerText());
         return step.match === "equals" ? last === want : last.includes(want) || loose(last).includes(loose(want));
       }, T);
-      return ok ? done(`page text contains "${step.value}"`, { expected: `page contains "${step.value}"`, actual: "found" }) : fail(`text not found on page`, `page contains "${step.value}"`, `not found; page text starts: ${trunc(last, 160)}`);
+      if (ok) return done(`page text contains "${step.value}"`, { expected: `page contains "${step.value}"`, actual: "found" });
+      const raw = await page.locator("body").innerText().catch(() => "");
+      const near = closestText(step.value ?? "", raw);
+      return fail(
+        `text not found on page${near ? ` (closest: "${trunc(near.text, 120)}")` : ""}`,
+        `page contains "${step.value}"`,
+        near ? `not found; closest text on page: "${trunc(near.text, 200)}"` : `not found; page text starts: ${trunc(last, 160)}`
+      );
+    }
+
+    if (step.op === "expectNoText") {
+      // Give the page time to react (async submit / toast), then require the text to stay absent.
+      const want = norm(step.value ?? "");
+      await settle(page);
+      const appeared = await poll(async () => {
+        const body = norm(await page.locator("body").innerText());
+        return body.includes(want) || loose(body).includes(loose(want));
+      }, 1500);
+      return appeared
+        ? fail(`text "${step.value}" is shown but must not be`, `page does NOT contain "${step.value}"`, `"${step.value}" is displayed`)
+        : done(`page does not contain "${step.value}"`, { expected: `page does NOT contain "${step.value}"`, actual: "absent" });
     }
 
     const t = step.target!;
     const isNegative = step.op === "expectHidden";
     const resolved = await resolveTarget(page, t, isNegative ? 600 : T, step.op === "fill" || step.op === "select" || step.op === "check", ["fill", "select", "check", "click", "press"].includes(step.op));
     if (!resolved) {
+      // The text is what matters, not the container: small models invent containers ("alert_message", "body").
+      if (step.op === "expectText" && step.value?.trim()) {
+        const r = await executeStepCore(page, { ...step, target: undefined }, baseUrl, scenarioId);
+        return { ...r, message: `${r.message} (container ${describeTarget(t)} not found, searched the whole page)` };
+      }
       if (isNegative) return done(`${describeTarget(t)} absent`, { expected: `${describeTarget(t)} hidden`, actual: "not present" });
       if (step.op === "expectCount" && step.count === 0) return done(`count 0`, { expected: "count 0", actual: "0" });
       return fail(`element not found: ${describeTarget(t)}`, `${describeTarget(t)} present`, `element not found: ${describeTarget(t)}`);
     }
-    const { loc, strategy, matches } = resolved;
-    const via = ` [${strategy}${matches > 1 ? `, ${matches} matches` : ""}]`;
+    let { loc } = resolved;
+    const { strategy, matches } = resolved;
+    let via = ` [${strategy}${matches > 1 ? `, ${matches} matches` : ""}]`;
+
+    if (["fill", "click", "select", "check", "press"].includes(step.op)) {
+      // The element is in the DOM but may sit in a collapsed <details>/accordion or an inactive tab:
+      // open it instead of burning the whole auto-wait on an element that can never become visible.
+      const vis = await ensureVisible(loc, T);
+      if (vis.opened.length) via += ` (opened: ${vis.opened.join(", ")})`;
+      if (!vis.ok) {
+        return fail(
+          `element is hidden: ${describeTarget(t)} exists on the page but is not visible${vis.opened.length ? ` even after opening ${vis.opened.join(", ")}` : ""} (collapsed section, inactive tab or not yet shown?)`,
+          `${describeTarget(t)} visible`,
+          "present but hidden"
+        );
+      }
+    }
+
+    if (step.op === "fill" || (step.op === "select" && !(await loc.evaluate((el) => el.tagName === "SELECT").catch(() => false)))) {
+      // The label may resolve to a wrapper (label/div) rather than the control itself: retarget to the control inside.
+      const editable = await loc.isEditable().catch(() => null);
+      if (editable === null) {
+        const inner = loc.locator('input:not([type=hidden]), textarea, select, [contenteditable=""], [contenteditable="true"]').first();
+        if ((await inner.count().catch(() => 0)) > 0) {
+          loc = inner;
+          via += " (inner control)";
+        }
+      } else if (!editable && step.op === "fill" && (await loc.isEnabled().catch(() => false))) {
+        return fail(`field is read-only: ${describeTarget(t)} cannot be typed into (picker or computed field?)`, `${describeTarget(t)} editable`, "read-only");
+      }
+    }
 
     if (["fill", "click", "select", "check"].includes(step.op)) {
       // Fail fast (and tell the brain why) instead of burning the full auto-wait on a disabled control.
@@ -297,9 +406,18 @@ export async function executeStep(page: Page, step: Step, baseUrl: string, scena
       }
     }
 
+    // Human-like mode: glide the visible cursor onto the element (actions and targeted checks alike).
+    if (config.humanMode && step.op !== "expectHidden" && step.op !== "expectCount") await pointAt(page, loc);
+
     switch (step.op) {
       case "fill": {
-        await loc.fill(step.value ?? "", { timeout: T });
+        if (config.humanMode && (await isTypable(loc))) {
+          await loc.click({ timeout: T });
+          await loc.fill("", { timeout: T });
+          await loc.pressSequentially(step.value ?? "", { delay: 45 + Math.round(Math.random() * 45), timeout: Math.max(T, 200 * (step.value?.length ?? 0)) });
+        } else {
+          await loc.fill(step.value ?? "", { timeout: T });
+        }
         const picked = await pickAutocompleteOption(page, loc, step.value ?? "");
         return done(`filled ${describeTarget(t)}${picked ? ` and picked option "${picked}"` : ""}${via}`);
       }
@@ -371,9 +489,50 @@ export async function executeStep(page: Page, step: Step, baseUrl: string, scena
         return fail(`unsupported op ${step.op}`);
     }
   } catch (err) {
-    const msg = (err as Error).message.split("\n")[0];
+    const raw = (err as Error).message.split("\n")[0];
+    // Name the element: "locator.fill: Timeout 8000ms exceeded." alone says nothing about what failed.
+    const msg = step.target ? `${raw} (${step.op} on ${describeTarget(step.target)})` : raw;
     return fail(trunc(msg, 200), undefined, trunc(msg, 200));
   }
+}
+
+/**
+ * Open what hides `loc`: closed <details> ancestors, collapsed panels whose toggle has aria-expanded=false
+ * and inactive tab panels (aria-controls). Returns the labels of what was opened.
+ */
+async function revealHidden(loc: Locator): Promise<string[]> {
+  return loc
+    .evaluate((el) => {
+      const opened: string[] = [];
+      const label = (e: Element) =>
+        ((e as HTMLElement).innerText || e.getAttribute("aria-label") || e.tagName.toLowerCase()).replace(/\s+/g, " ").trim().slice(0, 60);
+      const toggles = Array.from(document.querySelectorAll("[aria-controls]"));
+      for (let a: Element | null = el.parentElement; a && a !== document.body; a = a.parentElement) {
+        if (a instanceof HTMLDetailsElement && !a.open) {
+          const summary = a.querySelector(":scope > summary") as HTMLElement | null;
+          summary?.click(); // fires the app's toggle handlers
+          if (!a.open) a.open = true; // summary click was intercepted: open it directly
+          opened.push(summary ? label(summary) : "details");
+          continue;
+        }
+        if (!a.id) continue;
+        const toggle = toggles.find((t) => (t.getAttribute("aria-controls") ?? "").split(/\s+/).includes(a!.id));
+        if (toggle && (toggle.getAttribute("aria-expanded") === "false" || toggle.getAttribute("aria-selected") === "false")) {
+          (toggle as HTMLElement).click();
+          opened.push(label(toggle));
+        }
+      }
+      return opened;
+    })
+    .catch(() => [] as string[]);
+}
+
+/** Make `loc` visible: reveal collapsed containers if needed, then wait (bounded) for it to show. */
+async function ensureVisible(loc: Locator, timeoutMs: number): Promise<{ ok: boolean; opened: string[] }> {
+  if (await loc.isVisible().catch(() => false)) return { ok: true, opened: [] };
+  const opened = await revealHidden(loc);
+  const ok = Boolean(await poll(() => loc.isVisible(), timeoutMs));
+  return { ok, opened };
 }
 
 /** For ARIA autocomplete comboboxes: wait for the listbox and click the best-matching option. */

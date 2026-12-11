@@ -121,6 +121,8 @@ export const config = {
   serverPort: Number(process.env.PORT ?? 8787),
 
   headless: (process.env.HEADLESS ?? "true").toLowerCase() !== "false",
+  /** Training-video mode: visible cursor, curved mouse moves, key-by-key typing and step captions (slower). */
+  humanMode: (process.env.HUMAN_MODE ?? "false").toLowerCase() === "true",
   mcpCommand: process.env.MCP_COMMAND ?? "npx",
   mcpArgs: (process.env.MCP_ARGS ?? "@playwright/mcp@latest --caps=devtools --isolated").split(" ").filter(Boolean),
 };
