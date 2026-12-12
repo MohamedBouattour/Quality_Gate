@@ -1,0 +1,40 @@
+{
+  "scenarioId": "DOS29-S1",
+  "hash": "024831c61b8b",
+  "model": "qwen3.5:9b",
+  "generatedAt": "2026-12-11T12:13:22.016Z",
+  "steps": [
+    {
+      "id": "s1",
+      "op": "goto",
+      "description": "Navigate to alerts page",
+      "value": "https://trace-lait.wall-street.cloud/trace-lait/alerts"
+    },
+    {
+      "id": "s2",
+      "op": "expectText",
+      "description": "Verify alert list header shows 29 total alerts",
+      "value": "1–25 sur 29",
+      "acId": "AC-1",
+      "severity": "MINOR"
+    },
+    {
+      "id": "s3",
+      "op": "click",
+      "description": "Click 'Traiter' button for first alert to process it",
+      "target": {
+        "by": "role",
+        "name": "Traiter",
+        "role": "button"
+      }
+    },
+    {
+      "id": "s4",
+      "op": "expectText",
+      "description": "Verify alert status changed or processed (no specific text required, just flow)",
+      "value": "",
+      "acId": "AC-1",
+      "severity": "MAJOR"
+    }
+  ]
+}

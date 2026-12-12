@@ -571,9 +571,12 @@ function Column({
   handleProps,
   dnd,
   isFullscreen,
+  action,
   children,
 }: {
   id: ColumnId;
+  /** Optional header control (e.g. "Retry all" on the Failed column). */
+  action?: React.ReactNode;
   count: number;
   unfilteredCount: number;
   hasActiveFilter: boolean;
@@ -604,6 +607,7 @@ function Column({
         <h2 className={cx("min-w-0 flex-1 truncate text-[13px] font-semibold", meta.titleClass)}>
           {meta.title}
         </h2>
+        {action}
         <span className={cx("shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px]", meta.countClass)}>
           {count}
         </span>
@@ -857,6 +861,33 @@ export default function Board({
     void retryScenarios(epicIds, `epic:${activeEpic}`);
   }
 
+  // Failed column: re-run every failed scenario currently shown (filters respected), in backlog order.
+  const failedRetryIds = backlog.filter((b) => failed.some((f) => f.scenarioId === b.scenarioId)).map((b) => b.scenarioId);
+  function handleRetryFailed() {
+    if (runnerPhase !== "idle" || failedRetryIds.length === 0) return;
+    setEpicRun({ epic: "Failed", ids: failedRetryIds });
+    void retryScenarios(failedRetryIds, "column:failed");
+  }
+  const columnActions: Partial<Record<ColumnId, React.ReactNode>> = {
+    failed:
+      failedRetryIds.length > 0 ? (
+        <button
+          type="button"
+          onClick={handleRetryFailed}
+          disabled={runnerPhase !== "idle" || busyId === "column:failed"}
+          title={
+            runnerPhase !== "idle"
+              ? "Runner is busy — wait for the current run to finish or stop it."
+              : `Re-run the ${failedRetryIds.length} failed scenario(s) shown in this column`
+          }
+          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-bad/40 px-1.5 py-0.5 text-[10px] font-medium text-bad transition hover:bg-bad/10 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {busyId === "column:failed" ? <Loader2 className="icon-2xs animate-spin" /> : <RotateCcw className="icon-2xs" />}
+          Retry all
+        </button>
+      ) : null,
+  };
+
   async function handleCopyTicket(ticket: Ticket) {
     await navigator.clipboard?.writeText(formatTicketMarkdown(ticket));
     setCopiedId(ticket.id);
@@ -1096,6 +1127,7 @@ export default function Board({
               handleProps={dnd.handleProps}
               dnd={dnd}
               isFullscreen={isFullscreen}
+              action={columnActions[id]}
             >
               {bodies[id]}
             </Column>

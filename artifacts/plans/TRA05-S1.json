@@ -1,0 +1,43 @@
+{
+  "scenarioId": "TRA05-S1",
+  "hash": "8a2eebd1f7d6",
+  "model": "qwen3.5:9b",
+  "generatedAt": "2026-12-11T12:17:09.645Z",
+  "steps": [
+    {
+      "id": "s1",
+      "op": "goto",
+      "description": "Navigate to dashboard",
+      "value": "https://trace-lait.wall-street.cloud/trace-lait/tableau-de-bord"
+    },
+    {
+      "id": "s2",
+      "op": "click",
+      "description": "Attempt to click a write action button (e.g. Validation mensuelle)",
+      "target": {
+        "by": "role",
+        "name": "Validation mensuelle",
+        "role": "button"
+      }
+    },
+    {
+      "id": "s1",
+      "op": "expectNoText",
+      "description": "Verify no success message appears (negative test)",
+      "value": "Demande envoyée",
+      "acId": "AC-1",
+      "severity": "MINOR"
+    },
+    {
+      "id": "s4",
+      "op": "expectVisible",
+      "description": "Page content remains visible (no redirect)",
+      "target": {
+        "by": "text",
+        "name": "Tableau de bord"
+      },
+      "acId": "AC-1",
+      "severity": "MAJOR"
+    }
+  ]
+}

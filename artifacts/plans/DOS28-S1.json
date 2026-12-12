@@ -1,0 +1,234 @@
+{
+  "scenarioId": "DOS28-S1",
+  "hash": "889157b458d6",
+  "model": "qwen3.5:9b",
+  "generatedAt": "2026-12-11T12:13:09.054Z",
+  "steps": [
+    {
+      "id": "s1",
+      "op": "goto",
+      "description": "Navigate to the centre declaration page",
+      "value": "/"
+    },
+    {
+      "id": "s2",
+      "op": "fill",
+      "description": "Set collection date to current month (December 2026)",
+      "target": {
+        "by": "label",
+        "name": "Date de collecte*"
+      },
+      "value": "2026-12-11"
+    },
+    {
+      "id": "s3",
+      "op": "fill",
+      "description": "Enter quantity accepted at centre (example: 100)",
+      "target": {
+        "by": "label",
+        "name": "Quantité acceptée au centre (L)*"
+      },
+      "value": "100"
+    },
+    {
+      "id": "s4",
+      "op": "fill",
+      "description": "Enter quantity refused (example: 0)",
+      "target": {
+        "by": "label",
+        "name": "Quantité refusée (L)"
+      },
+      "value": "0"
+    },
+    {
+      "id": "s5",
+      "op": "select",
+      "description": "Select antibiotic test status",
+      "target": {
+        "by": "label",
+        "name": "Test antibiotiques"
+      },
+      "value": "Négatif"
+    },
+    {
+      "id": "s6",
+      "op": "fill",
+      "description": "Enter number of supplying farmers (example: 5)",
+      "target": {
+        "by": "label",
+        "name": "Éleveurs livrants"
+      },
+      "value": "5"
+    },
+    {
+      "id": "s7",
+      "op": "fill",
+      "description": "Enter number of collectors/tours (example: 2)",
+      "target": {
+        "by": "label",
+        "name": "Collecteurs / tournées"
+      },
+      "value": "2"
+    },
+    {
+      "id": "s8",
+      "op": "fill",
+      "description": "Enter tank temperature (example: 4)",
+      "target": {
+        "by": "label",
+        "name": "Température au tank (°C)"
+      },
+      "value": "4"
+    },
+    {
+      "id": "s9",
+      "op": "fill",
+      "description": "Enter acidity (example: 20)",
+      "target": {
+        "by": "label",
+        "name": "Acidité (°D)"
+      },
+      "value": "20"
+    },
+    {
+      "id": "s10",
+      "op": "fill",
+      "description": "Enter density at 20°C (example: 1.030)",
+      "target": {
+        "by": "label",
+        "name": "Densité à 20 °C"
+      },
+      "value": "1.030"
+    },
+    {
+      "id": "s11",
+      "op": "fill",
+      "description": "Enter added water percentage (example: 0)",
+      "target": {
+        "by": "label",
+        "name": "Taux d'eau ajoutée (%)"
+      },
+      "value": "0"
+    },
+    {
+      "id": "s12",
+      "op": "select",
+      "description": "Select alcohol test status",
+      "target": {
+        "by": "label",
+        "name": "Test à l'alcool"
+      },
+      "value": "Conforme"
+    },
+    {
+      "id": "s13",
+      "op": "fill",
+      "description": "Enter justification for variation (example: standard)",
+      "target": {
+        "by": "label",
+        "name": "Justification (variation inhabituelle ou écart)"
+      },
+      "value": "Standard"
+    },
+    {
+      "id": "s14",
+      "op": "click",
+      "description": "Submit the session declaration",
+      "target": {
+        "by": "role",
+        "name": "Déclarer la séance",
+        "role": "button"
+      },
+      "value": ""
+    },
+    {
+      "id": "s15",
+      "op": "fill",
+      "description": "Select destination unit (example: Béja)",
+      "target": {
+        "by": "label",
+        "name": "Unité destinataire*"
+      },
+      "value": "Unité test Béja Béja"
+    },
+    {
+      "id": "s16",
+      "op": "fill",
+      "description": "Enter delivery note number (example: BL001)",
+      "target": {
+        "by": "label",
+        "name": "N° bon de livraison*"
+      },
+      "value": "BL001"
+    },
+    {
+      "id": "s17",
+      "op": "fill",
+      "description": "Enter loaded volume (example: 1000)",
+      "target": {
+        "by": "label",
+        "name": "Volume chargé (L)*"
+      },
+      "value": "1000"
+    },
+    {
+      "id": "s18",
+      "op": "fill",
+      "description": "Enter departure time (example: 08:00)",
+      "target": {
+        "by": "label",
+        "name": "Heure de départ"
+      },
+      "value": "08:00"
+    },
+    {
+      "id": "s19",
+      "op": "fill",
+      "description": "Enter truck/citern number (example: TRK001)",
+      "target": {
+        "by": "label",
+        "name": "Camion / citerne"
+      },
+      "value": "TRK001"
+    },
+    {
+      "id": "s20",
+      "op": "fill",
+      "description": "Enter driver name (example: Driver1)",
+      "target": {
+        "by": "label",
+        "name": "Chauffeur"
+      },
+      "value": "Driver1"
+    },
+    {
+      "id": "s21",
+      "op": "fill",
+      "description": "Enter justification for variation (example: standard)",
+      "target": {
+        "by": "label",
+        "name": "Justification (variation inhabituelle ou écart)"
+      },
+      "value": "Standard"
+    },
+    {
+      "id": "s22",
+      "op": "click",
+      "description": "Submit the shipment declaration",
+      "target": {
+        "by": "role",
+        "name": "Déclarer l'expédition",
+        "role": "button"
+      },
+      "value": ""
+    },
+    {
+      "id": "s23",
+      "op": "expectText",
+      "description": "Verify that the dossier is accepted and processed (no error messages)",
+      "value": "",
+      "acId": "AC-1",
+      "severity": "MAJOR"
+    }
+  ]
+}
